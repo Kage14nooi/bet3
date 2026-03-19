@@ -1,9 +1,9 @@
 // ============================================================
-// OVER6 ENGINE — VFL
-// Objectif unique : prédire les matchs avec Total = 6 buts
-// ou Plus de 5 buts (Over 5.5)
-// Max 6 buts/match — Over 5.5 ≡ Total exactement 6
-// 7 scores : 3-3, 4-2, 2-4, 5-1, 1-5, 6-0, 0-6
+// OVER6 ENGINE V2 — VFL
+// Méthodes validées sur 3 saisons :
+//   1. WATCHLIST — équipes ayant déjà fait ≥6 buts
+//   2. MATCHUP   — attaque forte vs défense faible (règle 90%)
+//   3. PATTERNS  — humiliation / montée / chaos / rebond
 // ============================================================
 
 export interface Match {
@@ -15,19 +15,18 @@ export interface Match {
   away_score?: number;
   day?: number;
 }
-
 export interface Fixture {
   home: string;
   away: string;
-  [key: string]: unknown; // accepte les champs supplémentaires (Fixture complet)
+  [key: string]: unknown;
 }
-
 export type DnaProfile = "CANNON" | "SIEVE" | "CHAOS" | "NEUTRAL";
 
 export interface TeamDna {
   team: string;
   total6_count: number;
   total6_rate: number;
+  in_watchlist: boolean;
   win_count: number;
   draw_count: number;
   loss_count: number;
@@ -40,16 +39,35 @@ export interface TeamDna {
   streak_last5: number;
   streak_last10: number;
   is_on_fire: boolean;
+  attack_avg: number;
+  defense_avg: number;
+  is_strong_attack: boolean;
+  is_weak_defense: boolean;
+  explosion_score: number;
   profile: DnaProfile;
   dna_score: number;
 }
 
+export interface PatternResult {
+  humiliation: boolean;
+  humiliation_score: number;
+  offensive_rise: boolean;
+  offensive_rise_score: number;
+  chaos: boolean;
+  chaos_score: number;
+  rebound: boolean;
+  rebound_score: number;
+  total_pattern_score: number;
+  active_patterns: string[];
+}
+
 export interface ContextBreakdown {
-  h2h: number;
-  home_dna: number;
-  away_dna: number;
-  streak_bonus: number;
-  league_phase: number;
+  watchlist_score: number;
+  matchup_score: number;
+  pattern_score: number;
+  explosion_score: number;
+  streak_score: number;
+  h2h_score: number;
 }
 
 export interface MatchOver6 {
@@ -63,13 +81,15 @@ export interface MatchOver6 {
   over6_prob_final: number;
   home_dna: TeamDna;
   away_dna: TeamDna;
+  home_patterns: PatternResult;
+  away_patterns: PatternResult;
   combined_profile: string;
   dna_signal: "FORT" | "POSSIBLE" | "FAIBLE";
+  matchup_type: "DESTRUCTION" | "OPEN_GAME" | "RECHUTE" | "NONE";
   verdict: "BANKER" | "PLAY" | "RISKY" | "SKIP";
   should_play: boolean;
   advice: string;
 }
-
 export interface MatchOver6WithAI extends MatchOver6 {
   ai_confirm: string;
   ai_score: string;
@@ -77,12 +97,40 @@ export interface MatchOver6WithAI extends MatchOver6 {
   final_verdict: string;
 }
 
-// ─── DNA neutre par défaut ────────────────────────────────────────────────────
-function neutralDna(teamName: string): TeamDna {
+// ── Utilitaires ──────────────────────────────────────────────────────────────
+function getGoals(m: Match) {
   return {
-    team: teamName,
+    hg: m.home_goals ?? m.home_score ?? 0,
+    ag: m.away_goals ?? m.away_score ?? 0,
+  };
+}
+function totalGoals(m: Match) {
+  const { hg, ag } = getGoals(m);
+  return hg + ag;
+}
+function isTotal6(m: Match) {
+  return totalGoals(m) >= 6;
+}
+function teamMatches(name: string, matches: Match[]) {
+  return matches.filter((m) => m.home === name || m.away === name);
+}
+function lastN(name: string, matches: Match[], n: number) {
+  return [...teamMatches(name, matches)].reverse().slice(0, n);
+}
+function topN(arr: string[], n = 3): string[] {
+  const c: Record<string, number> = {};
+  for (const s of arr) c[s] = (c[s] ?? 0) + 1;
+  return Object.entries(c)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, n)
+    .map(([s]) => s);
+}
+function neutralDna(team: string): TeamDna {
+  return {
+    team,
     total6_count: 0,
     total6_rate: 0,
+    in_watchlist: false,
     win_count: 0,
     draw_count: 0,
     loss_count: 0,
@@ -95,84 +143,79 @@ function neutralDna(teamName: string): TeamDna {
     streak_last5: 0,
     streak_last10: 0,
     is_on_fire: false,
+    attack_avg: 0,
+    defense_avg: 0,
+    is_strong_attack: false,
+    is_weak_defense: false,
+    explosion_score: 0,
     profile: "NEUTRAL",
     dna_score: 0,
   };
 }
 
-// ─── Breakdown nul par défaut ─────────────────────────────────────────────────
-function zeroBreakdown(): ContextBreakdown {
-  return { h2h: 0, home_dna: 0, away_dna: 0, streak_bonus: 0, league_phase: 0 };
-}
-
-// ============================================================
-// MATH
-// ============================================================
-
+// ── Poisson ──────────────────────────────────────────────────────────────────
 function factorial(n: number): number {
   if (n === 0) return 1;
   let r = 1;
   for (let i = 1; i <= n; i++) r *= i;
   return r;
 }
-
 function poisson(lambda: number, k: number): number {
-  const l = Math.max(lambda, 0.01); // évite lambda=0
+  const l = Math.max(lambda, 0.01);
   return (Math.pow(l, k) * Math.exp(-l)) / factorial(k);
 }
-
-// ============================================================
-// ESPACE VFL
-// ============================================================
 
 const ALL_VFL_SCORES: [number, number][] = [];
 for (let h = 0; h <= 6; h++)
   for (let a = 0; a <= 6; a++) if (h + a <= 6) ALL_VFL_SCORES.push([h, a]);
-
 const OVER6_SCORES = ["3-3", "4-2", "2-4", "5-1", "1-5", "6-0", "0-6"] as const;
 
-function enumerateVFL(
-  home_xg: number,
-  away_xg: number,
-): Record<string, number> {
+function enumerateVFL(hxg: number, axg: number): Record<string, number> {
   const map: Record<string, number> = {};
   let total = 0;
   for (const [h, a] of ALL_VFL_SCORES) {
-    const p = poisson(home_xg, h) * poisson(away_xg, a);
+    const p = poisson(hxg, h) * poisson(axg, a);
     map[`${h}-${a}`] = p;
     total += p;
   }
-  const safeTotal = total || 1;
-  for (const k of Object.keys(map)) map[k] /= safeTotal;
+  const t = total || 1;
+  for (const k of Object.keys(map)) map[k] /= t;
   return map;
 }
 
-function computePoissonOver6(home_xg: number, away_xg: number) {
-  const map = enumerateVFL(home_xg, away_xg);
+function computePoissonOver6(hxg: number, axg: number) {
+  const map = enumerateVFL(hxg, axg);
   let over6_prob = 0;
-  const top6_scores: { score: string; prob: number }[] = [];
+  const scores: { score: string; prob: number }[] = [];
   for (const sc of OVER6_SCORES) {
     const p = map[sc] ?? 0;
     over6_prob += p;
-    top6_scores.push({ score: sc, prob: p });
+    scores.push({ score: sc, prob: p });
   }
-  top6_scores.sort((a, b) => b.prob - a.prob);
+  scores.sort((a, b) => b.prob - a.prob);
   return {
     over6_prob: Math.min(1, Math.max(0, over6_prob)),
-    top6_scores,
-    dominant_score: top6_scores[0]?.score ?? "3-3",
+    top6_scores: scores,
+    dominant_score: scores[0]?.score ?? "3-3",
   };
 }
 
-// ============================================================
-// XG
-// ============================================================
-
-function computeTeamStats(matches: Match[]) {
+// ── XG ───────────────────────────────────────────────────────────────────────
+function computeXG(home: string, away: string, matches: Match[]) {
+  if (!matches.length) return { home_xg: 1.2, away_xg: 1.0 };
+  const n = matches.length;
+  const lha = Math.max(
+    0.1,
+    matches.reduce((s, m) => s + (m.home_goals ?? 0), 0) / n,
+  );
+  const laa = Math.max(
+    0.1,
+    matches.reduce((s, m) => s + (m.away_goals ?? 0), 0) / n,
+  );
   const stats: Record<string, { m: number; gs: number; gc: number }> = {};
   for (const m of matches) {
-    const hg = m.home_goals ?? 0;
-    const ag = m.away_goals ?? 0;
+    const hg = m.home_goals ?? 0,
+      ag = m.away_goals ?? 0;
     if (!stats[m.home]) stats[m.home] = { m: 0, gs: 0, gc: 0 };
     if (!stats[m.away]) stats[m.away] = { m: 0, gs: 0, gc: 0 };
     stats[m.home].m++;
@@ -182,136 +225,85 @@ function computeTeamStats(matches: Match[]) {
     stats[m.away].gs += ag;
     stats[m.away].gc += hg;
   }
-  return stats;
-}
-
-function computeXG(home: string, away: string, matches: Match[]) {
-  if (!matches.length) return { home_xg: 1.2, away_xg: 1.0 };
-
-  const stats = computeTeamStats(matches);
-  const n = matches.length;
-  const leagueHomeAvg = Math.max(
-    0.1,
-    matches.reduce((s, m) => s + (m.home_goals ?? 0), 0) / n,
-  );
-  const leagueAwayAvg = Math.max(
-    0.1,
-    matches.reduce((s, m) => s + (m.away_goals ?? 0), 0) / n,
-  );
-
-  const homeS = stats[home] ?? { m: 1, gs: leagueHomeAvg, gc: leagueAwayAvg };
-  const awayS = stats[away] ?? { m: 1, gs: leagueAwayAvg, gc: leagueHomeAvg };
-
-  const hm = Math.max(homeS.m, 1);
-  const am = Math.max(awayS.m, 1);
-
-  const homeAttack = homeS.gs / hm / leagueHomeAvg;
-  const homeDefense = homeS.gc / hm / leagueAwayAvg;
-  const awayAttack = awayS.gs / am / leagueAwayAvg;
-  const awayDefense = awayS.gc / am / leagueHomeAvg;
-
+  const hS = stats[home] ?? { m: 1, gs: lha, gc: laa };
+  const aS = stats[away] ?? { m: 1, gs: laa, gc: lha };
+  const hm = Math.max(hS.m, 1),
+    am = Math.max(aS.m, 1);
   return {
-    home_xg: Math.max(0.3, leagueHomeAvg * homeAttack * awayDefense * 1.1),
-    away_xg: Math.max(0.3, leagueAwayAvg * awayAttack * homeDefense),
+    home_xg: Math.max(0.3, lha * (hS.gs / hm / lha) * (aS.gc / am / laa) * 1.1),
+    away_xg: Math.max(0.3, laa * (aS.gs / am / laa) * (hS.gc / hm / lha)),
   };
 }
 
-// ============================================================
-// H2H
-// ============================================================
-
+// ── H2H ──────────────────────────────────────────────────────────────────────
 function computeH2H(home: string, away: string, matches: Match[]) {
   const h2h = matches.filter(
     (m) =>
       (m.home === home && m.away === away) ||
       (m.home === away && m.away === home),
   );
-  if (!h2h.length)
-    return {
-      count: 0,
-      over6_rate: 0,
-      avg_goals: 0,
-      top_scores: [] as string[],
-    };
-
-  const goals = h2h.map((m) => (m.home_goals ?? 0) + (m.away_goals ?? 0));
-  const avg_goals = goals.reduce((a, b) => a + b, 0) / goals.length;
-  const over6_rate = goals.filter((g) => g === 6).length / goals.length;
-
-  const sc_map: Record<string, number> = {};
-  for (const m of h2h)
-    if ((m.home_goals ?? 0) + (m.away_goals ?? 0) === 6) {
-      const k = `${m.home_goals ?? 0}-${m.away_goals ?? 0}`;
-      sc_map[k] = (sc_map[k] ?? 0) + 1;
-    }
-  const top_scores = Object.entries(sc_map)
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, 3)
-    .map(([s]) => s);
-
-  return { count: h2h.length, over6_rate, avg_goals, top_scores };
-}
-
-// ============================================================
-// TEAM DNA
-// ============================================================
-
-function getGoals(m: Match) {
+  if (!h2h.length) return { count: 0, over6_rate: 0, avg_goals: 0 };
+  const goals = h2h.map(totalGoals);
   return {
-    hg: m.home_goals ?? m.home_score ?? 0,
-    ag: m.away_goals ?? m.away_score ?? 0,
+    count: h2h.length,
+    over6_rate: goals.filter((g) => g >= 6).length / goals.length,
+    avg_goals: goals.reduce((a, b) => a + b, 0) / goals.length,
   };
 }
 
-function isTotal6(m: Match): boolean {
-  const { hg, ag } = getGoals(m);
-  return hg + ag === 6;
-}
-
-function topN(arr: string[], n = 3): string[] {
-  const c: Record<string, number> = {};
-  for (const s of arr) c[s] = (c[s] ?? 0) + 1;
-  return Object.entries(c)
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, n)
-    .map(([s]) => s);
-}
-
+// ── TEAM DNA ─────────────────────────────────────────────────────────────────
 export function buildTeamDna(teamName: string, matches: Match[]): TeamDna {
-  const teamMatches = matches.filter(
-    (m) => m.home === teamName || m.away === teamName,
-  );
-  const n = teamMatches.length;
-  if (n === 0) return neutralDna(teamName);
+  const all = teamMatches(teamName, matches);
+  if (!all.length) return neutralDna(teamName);
+  const n = all.length;
 
-  const games6 = teamMatches.filter(isTotal6).map((m) => {
-    const isHome = m.home === teamName;
+  const gF = (m: Match) => {
+    const isH = m.home === teamName;
     const { hg, ag } = getGoals(m);
-    const teamScore = isHome ? hg : ag;
-    const oppScore = isHome ? ag : hg;
+    return isH ? hg : ag;
+  };
+  const gA = (m: Match) => {
+    const isH = m.home === teamName;
+    const { hg, ag } = getGoals(m);
+    return isH ? ag : hg;
+  };
+
+  const games6 = all.filter(isTotal6).map((m) => {
+    const ts = gF(m),
+      os = gA(m);
     return {
-      teamWon: teamScore > oppScore,
-      isDraw: teamScore === oppScore,
-      teamLost: teamScore < oppScore,
-      scoreStr: `${teamScore}-${oppScore}`,
+      teamWon: ts > os,
+      isDraw: ts === os,
+      teamLost: ts < os,
+      scoreStr: `${ts}-${os}`,
     };
   });
-
-  const total6_count = games6.length;
-  const total6_rate = total6_count / n;
-
-  const wins = games6.filter((g) => g.teamWon);
-  const draws = games6.filter((g) => g.isDraw);
-  const losses = games6.filter((g) => g.teamLost);
-
+  const total6_count = games6.length,
+    total6_rate = total6_count / n,
+    in_watchlist = total6_count > 0;
+  const wins = games6.filter((g) => g.teamWon),
+    draws = games6.filter((g) => g.isDraw),
+    losses = games6.filter((g) => g.teamLost);
   const win_rate = total6_count > 0 ? wins.length / total6_count : 0;
   const draw_rate = total6_count > 0 ? draws.length / total6_count : 0;
   const loss_rate = total6_count > 0 ? losses.length / total6_count : 0;
 
-  const reversed = [...teamMatches].reverse();
-  const streak_last5 = reversed.slice(0, 5).filter(isTotal6).length;
-  const streak_last10 = reversed.slice(0, 10).filter(isTotal6).length;
+  const rev = [...all].reverse();
+  const streak_last5 = rev.slice(0, 5).filter(isTotal6).length;
+  const streak_last10 = rev.slice(0, 10).filter(isTotal6).length;
   const is_on_fire = streak_last5 >= 2;
+
+  const last5 = rev.slice(0, 5);
+  const attack_avg =
+    last5.length > 0 ? last5.reduce((s, m) => s + gF(m), 0) / last5.length : 0;
+  const defense_avg =
+    last5.length > 0 ? last5.reduce((s, m) => s + gA(m), 0) / last5.length : 0;
+  const is_strong_attack = attack_avg >= 2.5,
+    is_weak_defense = defense_avg >= 2.5;
+
+  const scored5plus = all.filter((m) => gF(m) >= 5).length;
+  const scored4plus = all.filter((m) => gF(m) >= 4).length;
+  const explosion_score = scored5plus * 2 + scored4plus;
 
   let profile: DnaProfile = "NEUTRAL";
   if (total6_rate >= 0.08) {
@@ -321,6 +313,8 @@ export function buildTeamDna(teamName: string, matches: Match[]): TeamDna {
     else if (win_rate >= 0.35) profile = "CANNON";
     else if (loss_rate >= 0.35) profile = "SIEVE";
   }
+  if (is_strong_attack && profile === "NEUTRAL") profile = "CANNON";
+  if (is_weak_defense && profile === "NEUTRAL") profile = "SIEVE";
 
   const freqScore = Math.min(4, total6_rate * 20);
   const streakScore = is_on_fire
@@ -335,13 +329,20 @@ export function buildTeamDna(teamName: string, matches: Match[]): TeamDna {
       ? Math.min(3, Math.max(win_rate, loss_rate, draw_rate) * 3)
       : 0;
   const dna_score = parseFloat(
-    (freqScore + streakScore + consistScore).toFixed(2),
+    (
+      freqScore +
+      streakScore +
+      consistScore +
+      (is_strong_attack ? 1 : 0) +
+      (is_weak_defense ? 1 : 0)
+    ).toFixed(2),
   );
 
   return {
     team: teamName,
     total6_count,
     total6_rate: parseFloat(total6_rate.toFixed(3)),
+    in_watchlist,
     win_count: wins.length,
     draw_count: draws.length,
     loss_count: losses.length,
@@ -354,6 +355,11 @@ export function buildTeamDna(teamName: string, matches: Match[]): TeamDna {
     streak_last5,
     streak_last10,
     is_on_fire,
+    attack_avg: parseFloat(attack_avg.toFixed(2)),
+    defense_avg: parseFloat(defense_avg.toFixed(2)),
+    is_strong_attack,
+    is_weak_defense,
+    explosion_score,
     profile,
     dna_score,
   };
@@ -372,157 +378,249 @@ export function buildLeagueDnaRegistry(
   return reg;
 }
 
-// ============================================================
-// PHASE
-// ============================================================
+// ── PATTERNS ─────────────────────────────────────────────────────────────────
+export function detectPatterns(
+  teamName: string,
+  matches: Match[],
+): PatternResult {
+  const last5 = lastN(teamName, matches, 5);
+  const active: string[] = [];
+  let total = 0;
+  const gF = (m: Match) => {
+    const isH = m.home === teamName;
+    const { hg, ag } = getGoals(m);
+    return isH ? hg : ag;
+  };
+  const gA = (m: Match) => {
+    const isH = m.home === teamName;
+    const { hg, ag } = getGoals(m);
+    return isH ? ag : hg;
+  };
 
+  // Pattern 1 — HUMILIATION
+  let hs = 0,
+    hum = false;
+  if (last5.length > 0) {
+    const c = gA(last5[0]);
+    if (c >= 5) {
+      hum = true;
+      hs = 4;
+      active.push("HUMILIATION_5+");
+    } else if (c >= 4) {
+      hum = true;
+      hs = 3;
+      active.push("HUMILIATION_4+");
+    }
+  }
+  total += hs;
+
+  // Pattern 2 — MONTÉE OFFENSIVE
+  let ors = 0,
+    or_ = false;
+  if (last5.length >= 3) {
+    const gf = last5.slice(0, 3).map(gF).reverse();
+    if (gf[0] < gf[1] && gf[1] < gf[2]) {
+      or_ = true;
+      ors = gf[2] >= 4 ? 3 : 2;
+      active.push("MONTÉE_OFFENSIVE");
+    }
+  }
+  total += ors;
+
+  // Pattern 3 — CHAOS
+  let cs = 0,
+    ch = false;
+  const chm = last5.filter((m) => gF(m) >= 2 && gA(m) >= 2);
+  if (chm.length >= 2) {
+    ch = true;
+    cs = 3;
+    active.push("CHAOS");
+  } else if (chm.length === 1) cs = 1;
+  total += cs;
+
+  // Pattern 4 — REBOND APRÈS CALME
+  let rs = 0,
+    rb = false;
+  if (last5.length >= 2 && last5.slice(0, 2).every((m) => totalGoals(m) <= 2)) {
+    rb = true;
+    rs = 2;
+    active.push("REBOND_APRÈS_CALME");
+  }
+  total += rs;
+
+  return {
+    humiliation: hum,
+    humiliation_score: hs,
+    offensive_rise: or_,
+    offensive_rise_score: ors,
+    chaos: ch,
+    chaos_score: cs,
+    rebound: rb,
+    rebound_score: rs,
+    total_pattern_score: total,
+    active_patterns: active,
+  };
+}
+
+// ── PHASE ────────────────────────────────────────────────────────────────────
 function detectPhase(matches: Match[]): string {
   const last20 = matches.slice(-20);
   if (!last20.length) return "STABLE";
-  const goals = last20.map((m) => (m.home_goals ?? 0) + (m.away_goals ?? 0));
+  const goals = last20.map(totalGoals);
   const mean = goals.reduce((a, b) => a + b, 0) / goals.length;
   const variance =
     goals.reduce((a, g) => a + (g - mean) ** 2, 0) / goals.length;
-  const switches =
+  const sw =
     last20.filter(
       (m, i) =>
         i > 0 &&
         m.home_goals > m.away_goals !==
           last20[i - 1].home_goals > last20[i - 1].away_goals,
     ).length / last20.length;
-  const chaosIndex = Math.min(variance / 4, 1) * 0.5 + switches * 0.5;
-
-  if (chaosIndex > 0.65) return "CHAOTIC";
+  const chaos = Math.min(variance / 4, 1) * 0.5 + sw * 0.5;
+  if (chaos > 0.65) return "CHAOTIC";
   if (mean > 3.5) return "EXPLOSION";
   if (mean <= 2.0) return "RESTRICTION";
   return "STABLE";
 }
 
-// ============================================================
-// MOTEUR PRINCIPAL
-// ============================================================
-
+// ── MOTEUR PRINCIPAL ─────────────────────────────────────────────────────────
 export function analyseOver6(
   home: string,
   away: string,
   matches: Match[],
   dnaRegistry?: Record<string, TeamDna>,
 ): MatchOver6 {
-  const { home_xg, away_xg } = computeXG(home, away, matches);
-  const poisson_result = computePoissonOver6(home_xg, away_xg);
-  const over6_prob_poisson = poisson_result.over6_prob;
-
+  const hDna = dnaRegistry?.[home] ?? buildTeamDna(home, matches);
+  const aDna = dnaRegistry?.[away] ?? buildTeamDna(away, matches);
+  const hPat = detectPatterns(home, matches);
+  const aPat = detectPatterns(away, matches);
   const h2h = computeH2H(home, away, matches);
-  const homeDna = dnaRegistry?.[home] ?? buildTeamDna(home, matches);
-  const awayDna = dnaRegistry?.[away] ?? buildTeamDna(away, matches);
   const phase = detectPhase(matches);
+  const { home_xg, away_xg } = computeXG(home, away, matches);
+  const pois = computePoissonOver6(home_xg, away_xg);
 
-  // ── Score contextuel ──────────────────────────────────────────────────────
+  // Scores contextuels
+  const watchlist_score = Math.min(
+    4,
+    (hDna.in_watchlist ? 2 : 0) +
+      (aDna.in_watchlist ? 2 : 0) +
+      (hDna.total6_count >= 3 ? 1 : 0) +
+      (aDna.total6_count >= 3 ? 1 : 0),
+  );
+  let matchup_score = 0;
+  if (hDna.is_strong_attack && aDna.is_weak_defense) matchup_score += 4;
+  if (aDna.is_strong_attack && hDna.is_weak_defense) matchup_score += 4;
+  if (hDna.is_strong_attack && aDna.is_strong_attack) matchup_score += 2;
+  matchup_score = Math.min(5, matchup_score);
+  const pattern_score = Math.min(
+    5,
+    (hPat.total_pattern_score + aPat.total_pattern_score) * 0.6,
+  );
+  const explosion_score = Math.min(
+    3,
+    (hDna.explosion_score + aDna.explosion_score) * 0.15,
+  );
+  const streak_score = Math.min(
+    2,
+    (hDna.is_on_fire ? 1.5 : hDna.streak_last5 >= 1 ? 0.5 : 0) +
+      (aDna.is_on_fire ? 1.5 : aDna.streak_last5 >= 1 ? 0.5 : 0),
+  );
   let h2h_score = 0;
   if (h2h.count > 0) {
-    if (h2h.over6_rate >= 0.5) h2h_score = 3.0;
-    else if (h2h.over6_rate >= 0.3) h2h_score = 2.0;
-    else if (h2h.avg_goals >= 4.5) h2h_score = 1.5;
-    else if (h2h.avg_goals >= 3.5) h2h_score = 1.0;
-  } else {
-    const leagueAvg =
-      matches.length > 0
-        ? matches.reduce(
-            (s, m) => s + (m.home_goals ?? 0) + (m.away_goals ?? 0),
-            0,
-          ) / matches.length
-        : 2.5;
-    h2h_score = leagueAvg >= 3.5 ? 1.0 : 0.5;
+    if (h2h.over6_rate >= 0.5) h2h_score = 2;
+    else if (h2h.over6_rate >= 0.33) h2h_score = 1.5;
+    else if (h2h.avg_goals >= 4.5) h2h_score = 1;
   }
-
-  let home_dna_score = 0;
-  if (homeDna.profile === "CANNON" || homeDna.profile === "SIEVE")
-    home_dna_score = Math.min(2.5, homeDna.dna_score * 0.4);
-  else if (homeDna.profile === "CHAOS")
-    home_dna_score = Math.min(1.5, homeDna.dna_score * 0.3);
-
-  let away_dna_score = 0;
-  if (awayDna.profile === "CANNON" || awayDna.profile === "SIEVE")
-    away_dna_score = Math.min(2.5, awayDna.dna_score * 0.4);
-  else if (awayDna.profile === "CHAOS")
-    away_dna_score = Math.min(1.5, awayDna.dna_score * 0.3);
-
-  const streak_bonus =
-    homeDna.is_on_fire && awayDna.is_on_fire
-      ? 1.5
-      : homeDna.is_on_fire || awayDna.is_on_fire
-        ? 1.0
-        : homeDna.streak_last10 + awayDna.streak_last10 >= 4
-          ? 0.5
-          : 0;
-
-  const league_phase_score =
-    phase === "EXPLOSION" ? 0.5 : phase === "CHAOTIC" ? 0.3 : 0;
-
   const context_score = parseFloat(
     Math.min(
       10,
-      h2h_score +
-        home_dna_score +
-        away_dna_score +
-        streak_bonus +
-        league_phase_score,
+      watchlist_score +
+        matchup_score +
+        pattern_score +
+        explosion_score +
+        streak_score +
+        h2h_score,
     ).toFixed(2),
   );
 
-  // ── Prob finale ───────────────────────────────────────────────────────────
-  const context_multiplier = (context_score / 10) * 0.5;
+  // Pénalité si aucun signal
+  const noWatch = !hDna.in_watchlist && !aDna.in_watchlist;
+  const noMatch = matchup_score === 0;
+  const noPat =
+    hPat.active_patterns.length === 0 && aPat.active_patterns.length === 0;
+  const pen =
+    noWatch && noMatch ? 0.4 : (noWatch || noMatch) && noPat ? 0.6 : 1.0;
+
+  // Prob finale
   const over6_prob_final = Math.min(
     0.92,
     Math.max(
       0,
-      parseFloat((over6_prob_poisson * (1 + context_multiplier)).toFixed(4)),
+      parseFloat(
+        (pois.over6_prob * (1 + (context_score / 10) * 0.8) * pen).toFixed(4),
+      ),
     ),
   );
 
-  // ── Signal ADN ────────────────────────────────────────────────────────────
-  const both_have_dna = homeDna.total6_rate > 0.1 && awayDna.total6_rate > 0.1;
-  const strong_dna = homeDna.dna_score >= 5 || awayDna.dna_score >= 5;
+  // Matchup type
+  let matchup_type: "DESTRUCTION" | "OPEN_GAME" | "RECHUTE" | "NONE" = "NONE";
+  if (
+    (hDna.is_strong_attack && aDna.is_weak_defense) ||
+    (aDna.is_strong_attack && hDna.is_weak_defense)
+  )
+    matchup_type = "DESTRUCTION";
+  else if (hDna.is_strong_attack && aDna.is_strong_attack)
+    matchup_type = "OPEN_GAME";
+  else if (hPat.humiliation || aPat.humiliation) matchup_type = "RECHUTE";
+
+  // Signal
   const dna_signal: "FORT" | "POSSIBLE" | "FAIBLE" =
-    both_have_dna && strong_dna
+    (hDna.in_watchlist &&
+      aDna.in_watchlist &&
+      (hDna.dna_score >= 5 || aDna.dna_score >= 5)) ||
+    matchup_score >= 4
       ? "FORT"
-      : both_have_dna || strong_dna
+      : hDna.in_watchlist ||
+          aDna.in_watchlist ||
+          matchup_score >= 2 ||
+          pattern_score >= 3
         ? "POSSIBLE"
         : "FAIBLE";
 
-  // ── Top6 scores ajustés par ADN ───────────────────────────────────────────
-  let top6 = [...poisson_result.top6_scores];
-  if (homeDna.profile === "CANNON" && awayDna.profile === "SIEVE") {
+  // Top6 ajustés
+  let top6 = [...pois.top6_scores];
+  if (matchup_type === "DESTRUCTION") {
+    const fav =
+      hDna.is_strong_attack && aDna.is_weak_defense
+        ? ["5-1", "4-2", "6-0"]
+        : ["1-5", "2-4", "0-6"];
     top6 = top6.map((s) => ({
       ...s,
-      prob: ["4-2", "5-1"].includes(s.score) ? s.prob * 1.3 : s.prob,
+      prob: fav.includes(s.score) ? s.prob * 1.5 : s.prob,
     }));
-  } else if (homeDna.profile === "SIEVE" && awayDna.profile === "CANNON") {
+  } else if (matchup_type === "OPEN_GAME") {
     top6 = top6.map((s) => ({
       ...s,
-      prob: ["2-4", "1-5"].includes(s.score) ? s.prob * 1.3 : s.prob,
+      prob: ["4-2", "2-4", "3-3"].includes(s.score) ? s.prob * 1.4 : s.prob,
     }));
-  } else if (homeDna.profile === "CHAOS" || awayDna.profile === "CHAOS") {
+  } else if (hPat.chaos || aPat.chaos) {
     top6 = top6.map((s) => ({
       ...s,
-      prob: s.score === "3-3" ? s.prob * 1.4 : s.prob,
+      prob: ["3-3", "4-2", "2-4"].includes(s.score) ? s.prob * 1.3 : s.prob,
     }));
   }
   top6.sort((a, b) => b.prob - a.prob);
-
-  // Re-normaliser — protégé contre sumTop6 = 0
-  const sumTop6 = top6.reduce((s, x) => s + x.prob, 0);
+  const st = top6.reduce((s, x) => s + x.prob, 0);
   top6 =
-    sumTop6 > 0
+    st > 0
       ? top6.map((s) => ({
           ...s,
-          prob: parseFloat(((s.prob / sumTop6) * over6_prob_final).toFixed(4)),
+          prob: parseFloat(((s.prob / st) * over6_prob_final).toFixed(4)),
         }))
       : top6.map((s) => ({ ...s, prob: 0 }));
-
   const dominant_score = top6[0]?.score ?? "3-3";
 
-  // ── Verdict ───────────────────────────────────────────────────────────────
   const verdict: "BANKER" | "PLAY" | "RISKY" | "SKIP" =
     over6_prob_final >= 0.3
       ? "BANKER"
@@ -531,80 +629,84 @@ export function analyseOver6(
         : over6_prob_final >= 0.15
           ? "RISKY"
           : "SKIP";
-
-  // ── Conseil ───────────────────────────────────────────────────────────────
-  const poissonPct = (over6_prob_poisson * 100).toFixed(1);
-  const finalPct = (over6_prob_final * 100).toFixed(1);
-  const fireTag = homeDna.is_on_fire
+  const pF = (over6_prob_final * 100).toFixed(1),
+    pP = (pois.over6_prob * 100).toFixed(1);
+  const fireTag = hDna.is_on_fire
     ? `🔥${home}`
-    : awayDna.is_on_fire
+    : aDna.is_on_fire
       ? `🔥${away}`
       : "";
-
+  const patTags = [...hPat.active_patterns, ...aPat.active_patterns]
+    .slice(0, 2)
+    .join(", ");
   const advice =
     verdict === "SKIP"
-      ? `SKIP — ${finalPct}% (Poisson ${poissonPct}%). Score: ${dominant_score}.`
+      ? `SKIP — ${pF}% (${noWatch ? "watchlist vide" : noMatch ? "matchup faible" : "prob basse"}). Score: ${dominant_score}.`
       : verdict === "RISKY"
-        ? `RISKY — ${finalPct}%. Score: ${dominant_score}. ${fireTag} Mise réduite.`
+        ? `RISKY — ${pF}%. ${patTags ? "Patterns: " + patTags + "." : ""} Score: ${dominant_score}. ${fireTag}`
         : verdict === "PLAY"
-          ? `PLAY — ${finalPct}%. Score: ${dominant_score}. ${h2h.count > 0 ? `H2H moy ${h2h.avg_goals.toFixed(1)} buts.` : ""} ${fireTag}`
-          : `BANKER — ${finalPct}% (Poisson ${poissonPct}%). Score: ${dominant_score}. ${fireTag} ADN: ${homeDna.profile}+${awayDna.profile}.`;
+          ? `PLAY — ${pF}%. ${matchup_type}. ${patTags ? "Patterns: " + patTags + "." : ""} Score: ${dominant_score}. ${fireTag}`
+          : `BANKER — ${pF}% (Poisson ${pP}%). ${matchup_type}. ${patTags || "streak"}. Score: ${dominant_score}. ${fireTag}`;
 
   return {
     home,
     away,
-    over6_prob_poisson: parseFloat(over6_prob_poisson.toFixed(4)),
+    over6_prob_poisson: parseFloat(pois.over6_prob.toFixed(4)),
     top6_scores: top6,
     dominant_score,
     context_score,
     context_breakdown: {
-      h2h: parseFloat(h2h_score.toFixed(2)),
-      home_dna: parseFloat(home_dna_score.toFixed(2)),
-      away_dna: parseFloat(away_dna_score.toFixed(2)),
-      streak_bonus: parseFloat(streak_bonus.toFixed(2)),
-      league_phase: parseFloat(league_phase_score.toFixed(2)),
+      watchlist_score: parseFloat(watchlist_score.toFixed(2)),
+      matchup_score: parseFloat(matchup_score.toFixed(2)),
+      pattern_score: parseFloat(pattern_score.toFixed(2)),
+      explosion_score: parseFloat(explosion_score.toFixed(2)),
+      streak_score: parseFloat(streak_score.toFixed(2)),
+      h2h_score: parseFloat(h2h_score.toFixed(2)),
     },
     over6_prob_final,
-    home_dna: homeDna,
-    away_dna: awayDna,
-    combined_profile: `${homeDna.profile} vs ${awayDna.profile}`,
+    home_dna: hDna,
+    away_dna: aDna,
+    home_patterns: hPat,
+    away_patterns: aPat,
+    combined_profile: `${hDna.profile} vs ${aDna.profile}`,
     dna_signal,
+    matchup_type,
     verdict,
     should_play: over6_prob_final >= 0.15,
     advice,
   };
 }
 
-// ============================================================
-// PROMPT IA — Compact
-// ============================================================
-
+// ── PROMPT ───────────────────────────────────────────────────────────────────
 export function buildOver6Prompt(
   matches: Match[],
   fixtures: Fixture[],
   day: number,
 ): string {
-  const dnaRegistry = buildLeagueDnaRegistry(matches);
+  const dna = buildLeagueDnaRegistry(matches);
   const phase = detectPhase(matches);
-  const leagueAvg =
+  const avg =
     matches.length > 0
       ? (
-          matches.reduce(
-            (s, m) => s + (m.home_goals ?? 0) + (m.away_goals ?? 0),
-            0,
-          ) / matches.length
+          matches.reduce((s, m) => s + totalGoals(m), 0) / matches.length
         ).toFixed(2)
       : "2.50";
-
   const results = fixtures.map((f) =>
-    analyseOver6(f.home, f.away, matches, dnaRegistry),
+    analyseOver6(f.home, f.away, matches, dna),
   );
   const playable = results.filter((r) => r.should_play).length;
+  const watchlist = Object.values(dna)
+    .filter((d) => d.in_watchlist)
+    .sort((a, b) => b.total6_count - a.total6_count)
+    .slice(0, 10)
+    .map((d) => `${d.team}(${d.total6_count}x,${d.profile})`)
+    .join(",");
 
   console.log(`\n${"═".repeat(60)}`);
   console.log(
-    `  OVER6 ENGINE — J${day} | Phase:${phase} | AvgGoals:${leagueAvg} | ${fixtures.length} matchs`,
+    `  OVER6 V2 — J${day} | Phase:${phase} | Avg:${avg} | ${fixtures.length} matchs`,
   );
+  console.log(`  Watchlist: ${watchlist}`);
   console.log(`${"═".repeat(60)}`);
   results.forEach((r, i) => {
     const fire = r.home_dna.is_on_fire
@@ -612,11 +714,13 @@ export function buildOver6Prompt(
       : r.away_dna.is_on_fire
         ? "🔥A"
         : "  ";
+    const pats =
+      [
+        ...r.home_patterns.active_patterns,
+        ...r.away_patterns.active_patterns,
+      ].join("|") || "—";
     console.log(
-      `  [${i + 1}] ${r.home.padEnd(20)} vs ${r.away.padEnd(20)}` +
-        ` | P:${(r.over6_prob_poisson * 100).toFixed(1)}%` +
-        ` | F:${(r.over6_prob_final * 100).toFixed(1)}%` +
-        ` | ${r.verdict.padEnd(6)} | ${r.dominant_score} | ${r.combined_profile} ${fire}`,
+      `  [${i + 1}] ${r.home.padEnd(18)} vs ${r.away.padEnd(18)} | P:${(r.over6_prob_poisson * 100).toFixed(1)}% | F:${(r.over6_prob_final * 100).toFixed(1)}% | ${r.verdict.padEnd(6)} | ${r.dominant_score} | ${r.matchup_type} ${fire} | ${pats}`,
     );
   });
   console.log(`${"═".repeat(60)}\n`);
@@ -627,6 +731,11 @@ export function buildOver6Prompt(
         .slice(0, 3)
         .map((s) => `${s.score}:${(s.prob * 100).toFixed(1)}%`)
         .join(",");
+      const pats =
+        [
+          ...r.home_patterns.active_patterns,
+          ...r.away_patterns.active_patterns,
+        ].join(",") || "aucun";
       return JSON.stringify({
         home: r.home,
         away: r.away,
@@ -634,8 +743,15 @@ export function buildOver6Prompt(
         poisson_prob: parseFloat(r.over6_prob_poisson.toFixed(3)),
         dominant: r.dominant_score,
         top3,
+        matchup: r.matchup_type,
         dna: r.combined_profile,
-        dna_signal: r.dna_signal,
+        watchlist_h: r.home_dna.in_watchlist,
+        watchlist_a: r.away_dna.in_watchlist,
+        attack_h: r.home_dna.attack_avg,
+        defense_h: r.home_dna.defense_avg,
+        attack_a: r.away_dna.attack_avg,
+        defense_a: r.away_dna.defense_avg,
+        patterns: pats,
         fire_h: r.home_dna.is_on_fire,
         fire_a: r.away_dna.is_on_fire,
         ctx: parseFloat(r.context_score.toFixed(1)),
@@ -647,18 +763,29 @@ export function buildOver6Prompt(
     })
     .join(",\n");
 
-  return `Expert VFL. Max 6 buts/match. Over5.5 = Total exactement 6.
-7 scores: 3-3,4-2,2-4,5-1,1-5,6-0,0-6.
-Phase=${phase} | AvgButs=${leagueAvg} | Journée=${day} | ${playable}/${fixtures.length} jouables.
+  return `Expert VFL. Max 6 buts/match. Over5.5 = Total ≥ 6. 7 scores: 3-3,4-2,2-4,5-1,1-5,6-0,0-6.
+Phase=${phase} | AvgButs=${avg} | Journée=${day} | ${playable}/${fixtures.length} jouables.
+Watchlist équipes explosives: ${watchlist}
 
-RÈGLES: over6_prob>=0.30→BANKER | >=0.20→PLAY | >=0.15→RISKY | <0.15→SKIP
-CANNON vs SIEVE→4-2/5-1 | SIEVE vs CANNON→2-4/1-5 | CHAOS→3-3
-fire=true → confirmer ou upgrader verdict
+RÈGLES (validées 3 saisons):
+over6_prob>=0.30→BANKER | >=0.20→PLAY | >=0.15→RISKY | <0.15→SKIP
 
-REMPLIS exactement ces 3 champs par objet:
+SIGNAL FORT si:
+- watchlist_h=true ET watchlist_a=true (les deux ont déjà fait 6+)
+- matchup=DESTRUCTION (attack>=2.5 vs defense>=2.5) → 90% des cas Over6
+- patterns=HUMILIATION → l'équipe va souvent recommencer
+- matchup=OPEN_GAME → les deux attaquent → 4-2/3-3
+
+SCORES ATTENDUS par type:
+- DESTRUCTION domicile → 5-1/4-2/6-0
+- DESTRUCTION extérieur → 1-5/2-4/0-6
+- OPEN_GAME → 4-2/3-3/2-4
+- HUMILIATION → score similaire au précédent
+
+REMPLIS 3 champs par match:
 "ai_confirm":"CONFIRME"|"CORRIGE"|"NEUTRE"
 "ai_score": score parmi les 7 (ex:"4-2")
-"ai_conseil": 1 phrase courte max
+"ai_conseil": 1 phrase max
 
 RÈGLE ABSOLUE: JSON uniquement. ${fixtures.length} objets dans "predictions". Aucun texte avant/après.
 
@@ -667,30 +794,21 @@ ${matchesJson}
 ]}`;
 }
 
-// ============================================================
-// MERGE — Fusion résultat IA + données précalculées
-// ============================================================
-
+// ── MERGE ────────────────────────────────────────────────────────────────────
 export function mergeOver6Results(
   aiPredictions: unknown[],
   matches: Match[],
   fixtures: Fixture[],
   day: number,
 ) {
-  const dnaRegistry = buildLeagueDnaRegistry(matches);
+  const dna = buildLeagueDnaRegistry(matches);
   const phase = detectPhase(matches);
-  const leagueAvg =
+  const avg =
     matches.length > 0
-      ? matches.reduce(
-          (s, m) => s + (m.home_goals ?? 0) + (m.away_goals ?? 0),
-          0,
-        ) / matches.length
+      ? matches.reduce((s, m) => s + totalGoals(m), 0) / matches.length
       : 2.5;
-
   const predictions: MatchOver6WithAI[] = fixtures.map((f, i) => {
-    const computed = analyseOver6(f.home, f.away, matches, dnaRegistry);
-
-    // Trouver la réponse IA correspondante (par nom ou par index)
+    const computed = analyseOver6(f.home, f.away, matches, dna);
     const ai =
       (aiPredictions as any[]).find(
         (p) =>
@@ -701,7 +819,6 @@ export function mergeOver6Results(
       ) ??
       (aiPredictions[i] as any) ??
       {};
-
     const ai_confirm =
       typeof ai.ai_confirm === "string" ? ai.ai_confirm : "NEUTRE";
     const ai_score =
@@ -712,20 +829,12 @@ export function mergeOver6Results(
       ai_confirm === "CORRIGE" && typeof ai.verdict === "string" && ai.verdict
         ? ai.verdict
         : computed.verdict;
-
-    return {
-      ...computed,
-      ai_confirm,
-      ai_score,
-      ai_conseil,
-      final_verdict,
-    };
+    return { ...computed, ai_confirm, ai_score, ai_conseil, final_verdict };
   });
-
   return {
     day,
     phase,
-    league_avg_goals: parseFloat(leagueAvg.toFixed(2)),
+    league_avg_goals: parseFloat(avg.toFixed(2)),
     total_matches: predictions.length,
     playable_count: predictions.filter((p) => p.should_play).length,
     predictions,

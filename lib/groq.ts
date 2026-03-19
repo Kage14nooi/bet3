@@ -338,7 +338,7 @@
 // ─── Groq Vision (inchangé) ───────────────────────────────────────────────
 
 const GROQ_API_KEY = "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";
-const GOOGLE_API_KEY = "AIzaSyDsc8YdcYiFK19L6QE_FLkrKq_EkugtZqw";
+const GOOGLE_API_KEY = "AIzaSyCUFslY1gF3-j4oHFa1UWeynwWbyZwEgRA";
 
 const GROQ_URL = "https://api.groq.com/openai/v1/chat/completions";
 

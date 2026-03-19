@@ -336,6 +336,10 @@
 // }
 
 // ─── Groq Vision (inchangé) ───────────────────────────────────────────────
+
+const GROQ_API_KEY = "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";
+const GOOGLE_API_KEY = "AIzaSyDsc8YdcYiFK19L6QE_FLkrKq_EkugtZqw";
+
 const GROQ_URL = "https://api.groq.com/openai/v1/chat/completions";
 
 export const MODELS = {
@@ -343,7 +347,7 @@ export const MODELS = {
 } as const;
 
 function getGroqKey(): string {
-  const key = process.env.GROQ_API_KEY;
+  const key = GROQ_API_KEY;
   if (!key) throw new Error("GROQ_API_KEY manquant dans .env.local");
   return key;
 }
@@ -396,7 +400,7 @@ import { GoogleGenAI } from "@google/genai";
 const GEMINI_MODEL = "gemini-2.5-flash-lite";
 
 function getGoogleKey(): string {
-  const key = process.env.GOOGLE_API_KEY;
+  const key = GOOGLE_API_KEY;
   if (!key) throw new Error("GOOGLE_API_KEY manquant dans .env.local");
   return key;
 }

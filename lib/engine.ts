@@ -1,0 +1,223 @@
+// :::::::::::::::::::::::::::::::test amelioration
+import type { Match, Fixture } from "@/types";
+
+type TeamStatsInternal = {
+  homeGoalsFor: number;
+  homeGoalsAgainst: number;
+  awayGoalsFor: number;
+  awayGoalsAgainst: number;
+  homeGames: number;
+  awayGames: number;
+  elo: number;
+};
+
+const INITIAL_ELO = 1500;
+const K = 20;
+const HOME_ADVANTAGE = 50;
+
+const LEAGUE_AVG_GOALS = 1.35;
+const MAX_GOALS = 6;
+
+function normalize(name: string) {
+  return name?.toLowerCase().replace(/\s+/g, "").replace(/\./g, "").trim();
+}
+
+/* =========================
+   BUILD STATS
+========================= */
+export function buildStats(matches: Match[]) {
+  const teams: Record<string, TeamStatsInternal> = {};
+
+  const getTeam = (name: string) => {
+    const key = normalize(name);
+    if (!teams[key]) {
+      teams[key] = {
+        homeGoalsFor: 0,
+        homeGoalsAgainst: 0,
+        awayGoalsFor: 0,
+        awayGoalsAgainst: 0,
+        homeGames: 0,
+        awayGames: 0,
+        elo: INITIAL_ELO,
+      };
+    }
+    return teams[key];
+  };
+
+  matches.forEach((m) => {
+    const home = getTeam(m.home);
+    const away = getTeam(m.away);
+
+    home.homeGoalsFor += m.home_goals;
+    home.homeGoalsAgainst += m.away_goals;
+    home.homeGames++;
+
+    away.awayGoalsFor += m.away_goals;
+    away.awayGoalsAgainst += m.home_goals;
+    away.awayGames++;
+
+    const expectedHome =
+      1 / (1 + Math.pow(10, (away.elo - (home.elo + HOME_ADVANTAGE)) / 400));
+
+    let scoreHome = 0.5;
+    if (m.home_goals > m.away_goals) scoreHome = 1;
+    if (m.home_goals < m.away_goals) scoreHome = 0;
+
+    home.elo += K * (scoreHome - expectedHome);
+    away.elo += K * (1 - scoreHome - (1 - expectedHome));
+  });
+
+  return teams;
+}
+
+/* =========================
+   FACTORIAL
+========================= */
+function factorial(n: number): number {
+  if (n <= 1) return 1;
+  return n * factorial(n - 1);
+}
+
+/* =========================
+   POISSON
+========================= */
+function poisson(lambda: number, k: number) {
+  return (Math.pow(lambda, k) * Math.exp(-lambda)) / factorial(k);
+}
+
+/* =========================
+   DIXON COLES
+========================= */
+function dixonColesAdjustment(
+  h: number,
+  a: number,
+  lambdaHome: number,
+  lambdaAway: number,
+  rho = -0.1,
+) {
+  if (h === 0 && a === 0) return 1 - lambdaHome * lambdaAway * rho;
+  if (h === 0 && a === 1) return 1 + lambdaHome * rho;
+  if (h === 1 && a === 0) return 1 + lambdaAway * rho;
+  if (h === 1 && a === 1) return 1 - rho;
+  return 1;
+}
+
+/* =========================
+   SIMULATE FIXTURE
+========================= */
+export function simulateFixture(
+  fixture: Fixture,
+  stats: Record<string, TeamStatsInternal>,
+) {
+  const home = stats[normalize(fixture.home)];
+  const away = stats[normalize(fixture.away)];
+
+  if (!home || !away)
+    throw new Error(`Missing stats for ${fixture.home} vs ${fixture.away}`);
+
+  const homeGF = home.homeGoalsFor / Math.max(home.homeGames, 1);
+  const homeGA = home.homeGoalsAgainst / Math.max(home.homeGames, 1);
+  const awayGF = away.awayGoalsFor / Math.max(away.awayGames, 1);
+  const awayGA = away.awayGoalsAgainst / Math.max(away.awayGames, 1);
+
+  const shrink = 0.6;
+
+  const adjHomeAttack = shrink * (homeGF / LEAGUE_AVG_GOALS) + (1 - shrink);
+  const adjAwayDefense = shrink * (awayGA / LEAGUE_AVG_GOALS) + (1 - shrink);
+  const adjAwayAttack = shrink * (awayGF / LEAGUE_AVG_GOALS) + (1 - shrink);
+  const adjHomeDefense = shrink * (homeGA / LEAGUE_AVG_GOALS) + (1 - shrink);
+
+  const eloDiff = home.elo + HOME_ADVANTAGE - away.elo;
+  const eloFactor = 1 + eloDiff / 800;
+
+  let lambdaHome =
+    adjHomeAttack * adjAwayDefense * LEAGUE_AVG_GOALS * 1.08 * eloFactor;
+
+  let lambdaAway =
+    adjAwayAttack * adjHomeDefense * LEAGUE_AVG_GOALS * (2 - eloFactor);
+
+  lambdaHome = Math.max(0.6, Math.min(lambdaHome, 3.2));
+  lambdaAway = Math.max(0.5, Math.min(lambdaAway, 3.0));
+
+  let homeWin = 0;
+  let draw = 0;
+  let awayWin = 0;
+  let over25 = 0;
+  let btts = 0;
+
+  const scoreMap: Record<string, number> = {};
+
+  for (let h = 0; h <= MAX_GOALS; h++) {
+    for (let a = 0; a <= MAX_GOALS; a++) {
+      let prob = poisson(lambdaHome, h) * poisson(lambdaAway, a);
+
+      prob *= dixonColesAdjustment(h, a, lambdaHome, lambdaAway);
+
+      scoreMap[`${h}-${a}`] = prob;
+
+      if (h > a) homeWin += prob;
+      else if (h === a) draw += prob;
+      else awayWin += prob;
+
+      if (h + a > 2) over25 += prob;
+      if (h > 0 && a > 0) btts += prob;
+    }
+  }
+
+  const total = homeWin + draw + awayWin;
+
+  const homeProb = Math.round((homeWin / total) * 100);
+  const drawProb = Math.round((draw / total) * 100);
+  const awayProb = 100 - homeProb - drawProb;
+
+  const over25Prob = Math.round(over25 * 100);
+  const bttsProb = Math.round(btts * 100);
+
+  const topScores = Object.entries(scoreMap)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 3)
+    .map(([score, prob]) => ({
+      score,
+      prob: Math.max(5, Math.round(prob * 100)),
+    }));
+
+  const predictedWinner =
+    homeProb > awayProb && homeProb > drawProb
+      ? "home"
+      : awayProb > homeProb && awayProb > drawProb
+        ? "away"
+        : "draw";
+
+  const confidence =
+    Math.max(homeProb, drawProb, awayProb) >= 60
+      ? "high"
+      : Math.max(homeProb, drawProb, awayProb) >= 45
+        ? "medium"
+        : "low";
+
+  let valueBet = "No strong bet";
+  if (over25Prob > 60) valueBet = "Over 2.5";
+  else if (bttsProb > 65) valueBet = "BTTS";
+  else if (homeProb > 60) valueBet = "Home Win";
+  else if (awayProb > 60) valueBet = "Away Win";
+
+  const riskLevel =
+    confidence === "high" ? "low" : confidence === "medium" ? "medium" : "high";
+
+  return {
+    home_win_prob: homeProb,
+    draw_prob: drawProb,
+    away_win_prob: awayProb,
+    over_25_prob: over25Prob,
+    under_25_prob: 100 - over25Prob,
+    btts_prob: bttsProb,
+    expected_goals_home: Number(lambdaHome.toFixed(2)),
+    expected_goals_away: Number(lambdaAway.toFixed(2)),
+    predicted_winner: predictedWinner,
+    confidence,
+    exact_score_prediction: topScores[0].score,
+    value_bet_suggestion: valueBet,
+    risk_level: riskLevel,
+    top_scores: topScores,
+  };
+}

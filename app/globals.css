@@ -1,0 +1,23 @@
+@import "tailwindcss";
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  background-color: #08080f;
+  color: #e8e8f0;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior: none;
+}
+
+::-webkit-scrollbar {
+  width: 3px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: #1e1e35;
+  border-radius: 4px;
+}

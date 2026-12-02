@@ -8,17 +8,11 @@ import {
 export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url);
 
-  const eventCategoryId = searchParams.get("eventCategoryId");
   const parentEventCategoryId =
     searchParams.get("parentEventCategoryId") ?? "8035";
+  const eventCategoryId =
+    searchParams.get("eventCategoryId") ?? parentEventCategoryId;
   const includeFixtures = searchParams.get("fixtures") === "true";
-
-  if (!eventCategoryId) {
-    return NextResponse.json(
-      { error: "eventCategoryId requis" },
-      { status: 400 },
-    );
-  }
 
   try {
     console.log(`🏆 Fetch saison — eventCategoryId: ${eventCategoryId}`);

@@ -27,6 +27,20 @@ export interface Fixture {
   match_index: number;
 }
 
+export interface UpcomingFixture {
+  matchId: number;
+  seasonId: string;
+  round: number;
+  scheduledAt: string;
+  home: string;
+  away: string;
+  odds: {
+    home: number | null;
+    draw: number | null;
+    away: number | null;
+  };
+}
+
 // ─── OCR payloads ─────────────────────────────────────────────────────────────
 export interface OcrResultsPayload {
   season_id: string;
@@ -171,6 +185,75 @@ export interface PredictionResult {
   predictions: MatchPrediction[];
 }
 
+export interface OneXTwoProbabilities {
+  home: number;
+  draw: number;
+  away: number;
+}
+
+export interface TeamFormSummary {
+  matches: number;
+  results: string;
+  wins: number;
+  draws: number;
+  losses: number;
+  points: number;
+  goalsFor: number;
+  goalsAgainst: number;
+}
+
+export interface OneXTwoPrediction {
+  matchId: number;
+  seasonId: string;
+  round: number;
+  scheduledAt: string;
+  home: string;
+  away: string;
+  odds: {
+    home: number | null;
+    draw: number | null;
+    away: number | null;
+  };
+  modelProbabilities: OneXTwoProbabilities;
+  marketProbabilities: OneXTwoProbabilities | null;
+  edgePercentagePoints: OneXTwoProbabilities | null;
+  theoreticalReturnPercentage: OneXTwoProbabilities | null;
+  marketOverroundPercentage: number | null;
+  predictedWinner: PredictedWinner;
+  confidence: Confidence;
+  expectedGoalsHome: number;
+  expectedGoalsAway: number;
+  mostLikelyScore: string;
+  venueStats: {
+    homeAttack: number;
+    homeDefense: number;
+    awayAttack: number;
+    awayDefense: number;
+    leagueAverageGoalsPerTeam: number;
+  };
+  homeForm: TeamFormSummary;
+  awayForm: TeamFormSummary;
+  homeAtHomeMatches: number;
+  awayAwayMatches: number;
+  homeElo: number;
+  awayElo: number;
+  dataWarnings: string[];
+}
+
+export interface RecordedOneXTwoPrediction extends OneXTwoPrediction {
+  generatedAt: string;
+  actualOutcome: PredictedWinner | null;
+  actualScore: string | null;
+  settledAt: string | null;
+}
+
+export interface OneXTwoPredictionResult {
+  day: number;
+  generatedAt: string;
+  historicalMatchCount: number;
+  predictions: OneXTwoPrediction[];
+}
+
 // ─── Store ────────────────────────────────────────────────────────────────────
 export interface VflStore {
   // 🔹 SAISON
@@ -189,11 +272,17 @@ export interface VflStore {
   seasonHistory: SeasonHistoryState | null;
   setSeasonHistory: (h: SeasonHistoryState | null) => void;
 
+  // 🔹 PROCHAINS MATCHS
+  upcomingFixtures: UpcomingFixture[];
+  setUpcomingFixtures: (fixtures: UpcomingFixture[]) => void;
+
   // 🔹 DONNÉES
   matches: Match[];
   fixtures: OcrFixturesPayload | null;
   analysis: AnalysisResult | null;
   predictions: Over6Result | null; // ← Over6Result uniquement
+  predictions1X2: OneXTwoPredictionResult | null;
+  predictionArchive: RecordedOneXTwoPrediction[];
 
   // 🔹 ACTIONS
   addMatches: (m: Match[]) => void;
@@ -201,5 +290,6 @@ export interface VflStore {
   setFixtures: (f: OcrFixturesPayload) => void;
   setAnalysis: (a: AnalysisResult) => void;
   setPredictions: (p: Over6Result) => void; // ← Over6Result
+  setPredictions1X2: (p: OneXTwoPredictionResult | null) => void;
   clearAll: () => void;
 }

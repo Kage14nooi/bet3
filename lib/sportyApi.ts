@@ -1,5 +1,5 @@
 // lib/sportyApi.ts
-import type { Fixture } from "@/types";
+import type { Fixture, UpcomingFixture } from "@/types";
 
 // ─── Types API réels ──────────────────────────────────────────────────────────
 export interface SportyTeam {
@@ -22,12 +22,24 @@ export interface SportyMatch {
   id: number;
   entryPointId: number;
   name: string;
+  round?: string;
   expectedStart: string;
   homeTeam: SportyTeam;
   awayTeam: SportyTeam;
-  goals: SportyGoal[];
-  score: string; // ex: "1:2"
-  halfTimeScore: string; // ex: "1:2"
+  goals?: SportyGoal[];
+  score?: string; // ex: "1:2"
+  halfTimeScore?: string; // ex: "1:2"
+  eventBetTypes?: SportyEventBetType[];
+}
+
+export interface SportyEventBetType {
+  name: string;
+  eventBetTypeItems: {
+    shortName: string;
+    odds: number;
+    active: boolean;
+    bettingAllowed: boolean;
+  }[];
 }
 
 export interface SportyRound {
@@ -42,6 +54,13 @@ export interface SportyRound {
 export interface SportyResultsResponse {
   hasMore: boolean;
   rounds: SportyRound[];
+}
+
+interface SportyMatchesResponse {
+  rounds: Pick<
+    SportyRound,
+    "eventCategoryId" | "roundNumber" | "expectedStart" | "matches"
+  >[];
 }
 
 // ─── Types parsés ─────────────────────────────────────────────────────────────
@@ -117,8 +136,8 @@ const SPORTY_HEADERS = {
   Origin: "https://bet261.mg",
 };
 
-const PAGE_SIZE = 4;
-const MAX_PAGES = 20; // 20 × 4 = 80 rounds max
+const PAGE_SIZE = 80;
+const MAX_PAGES = 12;
 
 // ─── Fetch une page ───────────────────────────────────────────────────────────
 async function fetchResultsPage(
@@ -158,6 +177,53 @@ export async function fetchAllRounds(
   }
 
   return allRounds;
+}
+
+export async function fetchUpcomingFixtures(
+  parentEventCategoryId = "8035",
+): Promise<UpcomingFixture[]> {
+  const url = `${SPORTY_BASE_URL}/${parentEventCategoryId}/matches`;
+  const res = await fetch(url, {
+    headers: SPORTY_HEADERS,
+    cache: "no-store",
+  });
+
+  if (!res.ok) {
+    throw new Error(`Impossible de charger les prochains matchs (HTTP ${res.status}).`);
+  }
+
+  const data = (await res.json()) as SportyMatchesResponse;
+
+  return (data.rounds ?? []).flatMap((round) =>
+    (round.matches ?? []).map((match) => {
+      const market = match.eventBetTypes?.find(
+        (betType) => betType.name.trim().toUpperCase() === "1X2",
+      );
+      const getOdds = (selection: string) => {
+        const item = market?.eventBetTypeItems.find(
+          (betTypeItem) =>
+            betTypeItem.shortName.toUpperCase() === selection &&
+            betTypeItem.active &&
+            betTypeItem.bettingAllowed,
+        );
+        return item?.odds ?? null;
+      };
+
+      return {
+        matchId: match.id,
+        seasonId: String(round.eventCategoryId ?? parentEventCategoryId),
+        round: round.roundNumber,
+        scheduledAt: round.expectedStart,
+        home: match.homeTeam.name,
+        away: match.awayTeam.name,
+        odds: {
+          home: getOdds("1"),
+          draw: getOdds("X"),
+          away: getOdds("2"),
+        },
+      };
+    }),
+  );
 }
 
 // ─── Parse le score "1:2" → { home, away } ───────────────────────────────────

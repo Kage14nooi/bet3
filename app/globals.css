@@ -1,12 +1,30 @@
-@import "tailwindcss";
+@import "tailwindcss" source(none);
+@source "../app";
+@source "../components";
+@source "../hooks";
+@source "../lib";
+@source "../store";
+@source "../types";
+@source "../styles";
+@source not "../scripts/collector/node_modules";
+
+@theme {
+  --color-bg-card: #151a16;
+  --color-border: rgba(235, 244, 236, 0.1);
+  --color-accent-green: #b9ef72;
+  --color-accent-blue: #83d2d3;
+  --font-display: "Bebas Neue";
+}
+
 * {
   box-sizing: border-box;
 }
 
 html,
 body {
-  background-color: #08080f;
-  color: #e8e8f0;
+  min-height: 100%;
+  background-color: #0c100e;
+  color: #e8ece8;
   -webkit-tap-highlight-color: transparent;
   overscroll-behavior: none;
 }
@@ -18,6 +36,44 @@ body {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: #1e1e35;
+  background: #344039;
   border-radius: 4px;
+}
+
+.dashboard-workspace {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+
+.dashboard-workspace > * {
+  min-width: 0;
+}
+
+.dashboard-toolbar,
+.dashboard-alert,
+.dashboard-stats,
+.dashboard-source,
+.dashboard-prediction-results,
+.dashboard-evaluation,
+.dashboard-analysis-result,
+.dashboard-reset {
+  grid-column: 1 / -1;
+}
+
+.dashboard-mode,
+.dashboard-analysis {
+  grid-column: span 1;
+}
+
+@media (max-width: 760px) {
+  .dashboard-workspace {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+
+  .dashboard-workspace > * {
+    grid-column: 1 / -1;
+  }
 }

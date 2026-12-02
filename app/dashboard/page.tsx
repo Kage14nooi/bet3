@@ -2,9 +2,22 @@ import { DashboardModule } from "@/components/modules/DashboardModule";
 
 export default function DashboardPage() {
   return (
-    <>
-      <h1 className="font-display text-4xl text-white mb-5 tracking-wide">DASHBOARD</h1>
+    <div className="space-y-6">
+      <header className="flex flex-wrap items-end justify-between gap-4 border-b border-white/[0.08] pb-5">
+        <div>
+          <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-emerald-300/70">
+            Bet261 · Virtual Football
+          </p>
+          <h1 className="mt-1 font-display text-4xl leading-none text-white sm:text-5xl">
+            PRÉDICTIONS
+          </h1>
+        </div>
+        <div className="inline-flex items-center gap-2 rounded-full border border-emerald-300/15 bg-emerald-300/[0.06] px-3 py-1.5 text-[10px] font-medium uppercase tracking-wide text-emerald-200/80">
+          <span className="h-1.5 w-1.5 rounded-full bg-emerald-300" />
+          Données synchronisées automatiquement
+        </div>
+      </header>
       <DashboardModule />
-    </>
+    </div>
   );
 }

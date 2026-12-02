@@ -1,5 +1,5 @@
 // :::::::::::::::::::::::::::::::test amelioration
-import type { Match, Fixture } from "@/types";
+import type { Match } from "@/types";
 
 type TeamStatsInternal = {
   homeGoalsFor: number;
@@ -11,11 +11,16 @@ type TeamStatsInternal = {
   elo: number;
 };
 
+type LeagueStats = {
+  teams: Record<string, TeamStatsInternal>;
+  averageGoalsPerTeam: number;
+  matchCount: number;
+};
+
 const INITIAL_ELO = 1500;
 const K = 20;
 const HOME_ADVANTAGE = 50;
 
-const LEAGUE_AVG_GOALS = 1.35;
 const MAX_GOALS = 6;
 
 function normalize(name: string) {
@@ -25,7 +30,7 @@ function normalize(name: string) {
 /* =========================
    BUILD STATS
 ========================= */
-export function buildStats(matches: Match[]) {
+export function buildStats(matches: Match[]): LeagueStats {
   const teams: Record<string, TeamStatsInternal> = {};
 
   const getTeam = (name: string) => {
@@ -67,7 +72,19 @@ export function buildStats(matches: Match[]) {
     away.elo += K * (1 - scoreHome - (1 - expectedHome));
   });
 
-  return teams;
+  const totalGoals = matches.reduce(
+    (sum, match) => sum + match.home_goals + match.away_goals,
+    0,
+  );
+  const averageGoalsPerTeam = matches.length
+    ? totalGoals / (matches.length * 2)
+    : 1.35;
+
+  return {
+    teams,
+    averageGoalsPerTeam: averageGoalsPerTeam > 0 ? averageGoalsPerTeam : 1.35,
+    matchCount: matches.length,
+  };
 }
 
 /* =========================
@@ -106,11 +123,11 @@ function dixonColesAdjustment(
    SIMULATE FIXTURE
 ========================= */
 export function simulateFixture(
-  fixture: Fixture,
-  stats: Record<string, TeamStatsInternal>,
+  fixture: Pick<Match, "home" | "away">,
+  stats: LeagueStats,
 ) {
-  const home = stats[normalize(fixture.home)];
-  const away = stats[normalize(fixture.away)];
+  const home = stats.teams[normalize(fixture.home)];
+  const away = stats.teams[normalize(fixture.away)];
 
   if (!home || !away)
     throw new Error(`Missing stats for ${fixture.home} vs ${fixture.away}`);
@@ -119,22 +136,23 @@ export function simulateFixture(
   const homeGA = home.homeGoalsAgainst / Math.max(home.homeGames, 1);
   const awayGF = away.awayGoalsFor / Math.max(away.awayGames, 1);
   const awayGA = away.awayGoalsAgainst / Math.max(away.awayGames, 1);
+  const leagueAverageGoals = stats.averageGoalsPerTeam;
 
   const shrink = 0.6;
 
-  const adjHomeAttack = shrink * (homeGF / LEAGUE_AVG_GOALS) + (1 - shrink);
-  const adjAwayDefense = shrink * (awayGA / LEAGUE_AVG_GOALS) + (1 - shrink);
-  const adjAwayAttack = shrink * (awayGF / LEAGUE_AVG_GOALS) + (1 - shrink);
-  const adjHomeDefense = shrink * (homeGA / LEAGUE_AVG_GOALS) + (1 - shrink);
+  const adjHomeAttack = shrink * (homeGF / leagueAverageGoals) + (1 - shrink);
+  const adjAwayDefense = shrink * (awayGA / leagueAverageGoals) + (1 - shrink);
+  const adjAwayAttack = shrink * (awayGF / leagueAverageGoals) + (1 - shrink);
+  const adjHomeDefense = shrink * (homeGA / leagueAverageGoals) + (1 - shrink);
 
   const eloDiff = home.elo + HOME_ADVANTAGE - away.elo;
   const eloFactor = 1 + eloDiff / 800;
 
   let lambdaHome =
-    adjHomeAttack * adjAwayDefense * LEAGUE_AVG_GOALS * 1.08 * eloFactor;
+    adjHomeAttack * adjAwayDefense * leagueAverageGoals * 1.08 * eloFactor;
 
   let lambdaAway =
-    adjAwayAttack * adjHomeDefense * LEAGUE_AVG_GOALS * (2 - eloFactor);
+    adjAwayAttack * adjHomeDefense * leagueAverageGoals * (2 - eloFactor);
 
   lambdaHome = Math.max(0.6, Math.min(lambdaHome, 3.2));
   lambdaAway = Math.max(0.5, Math.min(lambdaAway, 3.0));
@@ -213,6 +231,15 @@ export function simulateFixture(
     btts_prob: bttsProb,
     expected_goals_home: Number(lambdaHome.toFixed(2)),
     expected_goals_away: Number(lambdaAway.toFixed(2)),
+    home_elo: Math.round(home.elo),
+    away_elo: Math.round(away.elo),
+    home_matches_at_home: home.homeGames,
+    away_matches_away: away.awayGames,
+    home_attack_avg: Number(homeGF.toFixed(2)),
+    home_defense_avg: Number(homeGA.toFixed(2)),
+    away_attack_avg: Number(awayGF.toFixed(2)),
+    away_defense_avg: Number(awayGA.toFixed(2)),
+    league_average_goals_per_team: Number(leagueAverageGoals.toFixed(2)),
     predicted_winner: predictedWinner,
     confidence,
     exact_score_prediction: topScores[0].score,

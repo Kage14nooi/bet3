@@ -1151,18 +1151,20 @@
 
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useVflStore } from "@/store/useVflStore";
 import { useAnalyze } from "@/hooks/useAnalyze";
 import { usePredict } from "@/hooks/usePredict";
 import { useLoadHistory } from "@/hooks/useLoadHistory";
+import { useLoadUpcomingFixtures } from "@/hooks/useLoadUpcomingFixtures";
+import { useEvaluate1X2 } from "@/hooks/useEvaluate1X2";
 import { Button } from "@/components/ui/Button";
 import { Card, CardTitle } from "@/components/ui/Card";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { AnalysisCard } from "@/components/modules/AnalysisCard";
-import { PredictionCard } from "@/components/modules/PredictionCard";
+import { Prediction1X2Card } from "@/components/modules/Prediction1X2Card";
+import { WalkForwardCard } from "@/components/modules/WalkForwardCard";
 import { AIModeSelector } from "@/components/ui/AIModeSelector";
-import { AI_MODES } from "@/types/aiMode";
 
 // ─── Panneau Clés API ─────────────────────────────────────────────────────────
 function ApiSettingsPanel({
@@ -1396,15 +1398,14 @@ function PhaseBadge({
 // ─── Dashboard ────────────────────────────────────────────────────────────────
 export function DashboardModule() {
   const matches = useVflStore((s) => s.matches);
-  const fixtures = useVflStore((s) => s.fixtures);
   const analysis = useVflStore((s) => s.analysis);
-  const predictions = useVflStore((s) => s.predictions);
-  const clearAll = useVflStore((s) => s.clearAll);
+  const predictions1X2 = useVflStore((s) => s.predictions1X2);
   const aiMode = useVflStore((s) => s.aiMode);
   const setAiMode = useVflStore((s) => s.setAiMode);
-  const eventCategoryId = useVflStore((s) => s.eventCategoryId);
-  const setEventCategoryId = useVflStore((s) => s.setEventCategoryId);
   const seasonHistory = useVflStore((s) => s.seasonHistory);
+  const upcomingFixtures = useVflStore((s) => s.upcomingFixtures);
+  const predictionArchive = useVflStore((s) => s.predictionArchive);
+  const autoLoadStarted = useRef(false);
 
   const [showApi, setShowApi] = useState(false);
   const [apiStatus, setApiStatus] = useState({
@@ -1414,17 +1415,18 @@ export function DashboardModule() {
 
   const { runAnalysis, loading: aLoading, error: aError } = useAnalyze();
   const { runPrediction, loading: pLoading, error: pError } = usePredict();
+  const { evaluation, error: evaluationError } = useEvaluate1X2(matches);
   const { loadHistory, loading: hLoading, error: hError } = useLoadHistory();
+  const {
+    loadUpcomingFixtures,
+    loading: fLoading,
+    error: fError,
+  } = useLoadUpcomingFixtures();
 
   const historyLoaded = !!seasonHistory?.fixtures?.length;
   const canAnalyze = matches.length >= 10;
-  const canPredict =
-    !!eventCategoryId?.trim() &&
-    !!fixtures?.day &&
-    matches.length >= 10 &&
-    historyLoaded;
-  const activeModeLabel =
-    AI_MODES.find((m) => m.id === aiMode)?.label ?? "Full IA";
+  const canPredict = upcomingFixtures.length > 0 && matches.length >= 10 && historyLoaded;
+  const predictionRound = upcomingFixtures[0]?.round;
 
   function refreshApiStatus() {
     fetch("/api/config")
@@ -1438,12 +1440,35 @@ export function DashboardModule() {
     refreshApiStatus();
   }, []);
 
+  useEffect(() => {
+    if (autoLoadStarted.current) return;
+    autoLoadStarted.current = true;
+    void loadHistory();
+    void loadUpcomingFixtures();
+  }, [loadHistory, loadUpcomingFixtures]);
+
+  useEffect(() => {
+    const refreshTimer = window.setInterval(() => {
+      void loadUpcomingFixtures();
+    }, 40_000);
+
+    return () => window.clearInterval(refreshTimer);
+  }, [loadUpcomingFixtures]);
+
+  useEffect(() => {
+    const historyTimer = window.setInterval(() => {
+      if (!hLoading) void loadHistory();
+    }, 120_000);
+
+    return () => window.clearInterval(historyTimer);
+  }, [hLoading, loadHistory]);
+
   const missingKeys = !apiStatus.groq_set || !apiStatus.gemini_set;
 
   return (
-    <div className="flex flex-col gap-4 animate-fade-up">
+    <div className="dashboard-workspace animate-fade-up">
       {/* ── Header ── */}
-      <div className="flex items-center justify-between px-1">
+      <div className="dashboard-toolbar flex items-center justify-between px-1">
         <div className="flex items-center gap-2">
           <ApiKeyBadge label="Groq" isSet={apiStatus.groq_set} />
           <ApiKeyBadge label="Gemini" isSet={apiStatus.gemini_set} />
@@ -1462,7 +1487,7 @@ export function DashboardModule() {
 
       {/* ── Alerte clés manquantes ── */}
       {missingKeys && (
-        <div className="flex items-start gap-3 rounded-xl bg-amber-500/5 border border-amber-500/20 px-4 py-3">
+        <div className="dashboard-alert flex items-start gap-3 rounded-xl bg-amber-500/5 border border-amber-500/20 px-4 py-3">
           <span className="text-amber-400 text-base shrink-0 mt-0.5">⚠️</span>
           <div>
             <p className="text-[12px] font-semibold text-amber-400">
@@ -1485,7 +1510,7 @@ export function DashboardModule() {
       )}
 
       {/* ── Résumé ── */}
-      <div className="grid grid-cols-2 gap-3">
+      <div className="dashboard-stats grid grid-cols-2 gap-3">
         <Card className="text-center py-5">
           <p className="text-xs text-white/40 mb-1">Matchs</p>
           <p className="font-display text-4xl text-accent-green">
@@ -1495,41 +1520,21 @@ export function DashboardModule() {
         <Card className="text-center py-5">
           <p className="text-xs text-white/40 mb-1">Journée J</p>
           <p className="font-display text-4xl text-accent-blue">
-            {fixtures?.day ?? "—"}
+            {predictionRound ?? "—"}
           </p>
         </Card>
       </div>
 
       {/* ── Saison ── */}
-      <Card>
-        <CardTitle>🏆 Saison</CardTitle>
+      <Card className="dashboard-source">
+        <CardTitle>🏆 Historique de la ligue</CardTitle>
         <div className="space-y-3 mt-2">
-          {/* Input Event Category ID */}
-          <div className="flex items-center gap-2">
-            <input
-              type="text"
-              value={eventCategoryId}
-              onChange={(e) => setEventCategoryId(e.target.value)}
-              placeholder="Event Category ID — ex: 136916"
-              className="flex-1 bg-white/[0.04] border border-white/[0.10] rounded-xl px-3 py-2.5
-                text-sm text-white font-mono placeholder-white/20
-                focus:outline-none focus:border-emerald-500/50 focus:bg-white/[0.06]
-                transition-all duration-200"
-            />
-            <div
-              className={`w-2.5 h-2.5 rounded-full shrink-0 transition-colors ${
-                eventCategoryId?.trim() ? "bg-emerald-400" : "bg-red-400"
-              }`}
-            />
-          </div>
-
-          {/* Bouton charger historique */}
           <button
             onClick={loadHistory}
-            disabled={hLoading || !eventCategoryId?.trim()}
+            disabled={hLoading}
             className={`w-full flex items-center justify-center gap-2 py-2.5 rounded-xl text-sm font-semibold border transition-all duration-200
               ${
-                hLoading || !eventCategoryId?.trim()
+                hLoading
                   ? "bg-white/[0.03] text-white/20 border-white/[0.06] cursor-not-allowed"
                   : historyLoaded
                     ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/25 hover:bg-emerald-500/20"
@@ -1608,14 +1613,120 @@ export function DashboardModule() {
             </div>
           )}
 
-          <p className="text-[10px] text-white/20">
-            S'incrémente à chaque saison — 136916 → 136917 → …
-          </p>
+          <div className="space-y-2 border-t border-white/[0.07] pt-3">
+            <div className="flex items-end justify-between gap-3">
+              <div>
+                <h2 className="text-sm font-semibold text-white">
+                  Prochains matchs
+                </h2>
+                <p className="mt-0.5 text-[10px] text-white/35">
+                  Cotes 1X2 · Round {predictionRound ?? "—"}
+                </p>
+              </div>
+              {!!upcomingFixtures.length && (
+                <span className="text-[10px] tabular-nums text-white/35">
+                  {upcomingFixtures.length} matchs
+                </span>
+              )}
+            </div>
+            <Button
+              size="lg"
+              variant={upcomingFixtures.length ? "primary" : "ghost"}
+              onClick={loadUpcomingFixtures}
+              loading={fLoading}
+            >
+              {fLoading
+                ? "Chargement des matchs Bet261…"
+                : upcomingFixtures.length
+                  ? "Actualiser les cotes"
+                  : "Charger les prochains matchs et cotes"}
+            </Button>
+            {fError && (
+              <StatusBadge status="error" message={fError} className="mt-2" />
+            )}
+            {!!upcomingFixtures.length && (
+              <div className="overflow-hidden rounded-xl border border-white/[0.07]">
+                <div className="grid grid-cols-[minmax(0,1fr)_repeat(3,2.5rem)] items-center gap-2 border-b border-white/[0.07] bg-white/[0.025] px-3 py-2 text-[9px] uppercase tracking-wider text-white/35">
+                  <span>Match · Round {predictionRound}</span>
+                  <span className="text-center">1</span>
+                  <span className="text-center">X</span>
+                  <span className="text-center">2</span>
+                </div>
+                <div className="divide-y divide-white/[0.06]">
+                  {upcomingFixtures.map((fixture) => (
+                    <div
+                      key={fixture.matchId}
+                      className="grid grid-cols-[minmax(0,1fr)_repeat(3,2.5rem)] items-center gap-2 px-3 py-3"
+                    >
+                      <div className="min-w-0">
+                        <p className="truncate text-xs font-semibold text-white/85">
+                          {fixture.home} <span className="text-white/35">vs</span>{" "}
+                          {fixture.away}
+                        </p>
+                        <p className="mt-1 text-[10px] tabular-nums text-white/35">
+                          {new Date(fixture.scheduledAt).toLocaleTimeString(
+                            "fr-FR",
+                            { hour: "2-digit", minute: "2-digit" },
+                          )}
+                        </p>
+                      </div>
+                      {[fixture.odds.home, fixture.odds.draw, fixture.odds.away].map(
+                        (odds, index) => (
+                          <span
+                            key={`${fixture.matchId}-${index}`}
+                            className="rounded-md bg-white/[0.04] py-2 text-center font-mono text-xs font-semibold tabular-nums text-emerald-300"
+                          >
+                            {typeof odds === "number" ? odds.toFixed(2) : "—"}
+                          </span>
+                        ),
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+            {!!upcomingFixtures.length && (
+              <div className="space-y-2 border-t border-white/[0.07] pt-3">
+                {!historyLoaded && (
+                  <StatusBadge
+                    status="info"
+                    message="Synchronisation de l'historique en cours…"
+                  />
+                )}
+                {historyLoaded && !canAnalyze && (
+                  <StatusBadge
+                    status="info"
+                    message="Il faut au moins 10 résultats historiques pour prédire."
+                  />
+                )}
+                <Button
+                  size="lg"
+                  variant={canPredict ? "primary" : "ghost"}
+                  onClick={runPrediction}
+                  loading={pLoading}
+                  disabled={!canPredict}
+                >
+                  {pLoading ? "Calcul des prédictions…" : "Prédire ces matchs"}
+                </Button>
+                {pError && (
+                  <StatusBadge status="error" message={pError} className="mt-2" />
+                )}
+              </div>
+            )}
+          </div>
         </div>
       </Card>
 
+      {predictions1X2 && <Prediction1X2Card result={predictions1X2} />}
+      <WalkForwardCard
+        evaluation={evaluation}
+        error={evaluationError}
+        historyCount={matches.length}
+        predictionArchive={predictionArchive}
+      />
+
       {/* ── Mode IA ── */}
-      <Card>
+      <Card className="dashboard-mode">
         <AIModeSelector
           value={aiMode}
           onChange={setAiMode}
@@ -1624,12 +1735,12 @@ export function DashboardModule() {
       </Card>
 
       {/* ── Analyse ── */}
-      <Card>
+      <Card className="dashboard-analysis">
         <CardTitle>📊 Analyse Statistique</CardTitle>
         {!canAnalyze && (
           <StatusBadge
             status="info"
-            message="Uploadez au moins 10 matchs pour une analyse fiable"
+            message="Historique en synchronisation ou données insuffisantes pour analyser."
             className="mb-3"
           />
         )}
@@ -1646,61 +1757,11 @@ export function DashboardModule() {
         )}
       </Card>
 
-      {analysis && <AnalysisCard analysis={analysis} />}
-
-      {/* ── Prédiction ── */}
-      <Card>
-        <CardTitle>🔮 Prédiction Journée {fixtures?.day ?? "?"}</CardTitle>
-        {!eventCategoryId?.trim() && (
-          <StatusBadge
-            status="info"
-            message="Renseignez l'Event Category ID ci-dessus"
-            className="mb-3"
-          />
-        )}
-        {eventCategoryId?.trim() && !historyLoaded && (
-          <StatusBadge
-            status="info"
-            message="Chargez l'historique de la saison avant de prédire"
-            className="mb-3"
-          />
-        )}
-        {historyLoaded && !fixtures?.day && (
-          <StatusBadge
-            status="info"
-            message="Uploadez les fixtures de la journée à prédire"
-            className="mb-3"
-          />
-        )}
-        {historyLoaded && !!fixtures?.day && !canAnalyze && (
-          <StatusBadge
-            status="info"
-            message="Au moins 10 matchs historiques requis"
-            className="mb-3"
-          />
-        )}
-        <Button
-          size="lg"
-          variant={canPredict ? "primary" : "ghost"}
-          onClick={runPrediction}
-          loading={pLoading}
-          disabled={false}
-        >
-          {pLoading
-            ? "Analyse en cours..."
-            : `Générer les prédictions — ${activeModeLabel}`}
-        </Button>
-        {pError && (
-          <StatusBadge status="error" message={pError} className="mt-3" />
-        )}
-      </Card>
-
-      {predictions && <PredictionCard result={predictions} />}
-
-      {/* ── Reset ── */}
-      <Button variant="danger" size="md" onClick={clearAll} className="mt-2">
-        🗑 Réinitialiser toutes les données
-      </Button>
+      {analysis && (
+        <div className="dashboard-analysis-result">
+          <AnalysisCard analysis={analysis} />
+        </div>
+      )}
 
       {showApi && (
         <ApiSettingsPanel

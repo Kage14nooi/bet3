@@ -380,7 +380,7 @@
 
 "use client";
 
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { useVflStore } from "@/store/useVflStore";
 import type { Match } from "@/types";
 
@@ -394,7 +394,6 @@ export interface HistoryStatus {
 }
 
 export function useLoadHistory() {
-  const eventCategoryId = useVflStore((s) => s.eventCategoryId);
   const setSeasonHistory = useVflStore((s) => s.setSeasonHistory);
   const replaceMatches = useVflStore((s) => s.replaceMatches); // ← remplace addMatches
 
@@ -402,12 +401,7 @@ export function useLoadHistory() {
   const [error, setError] = useState<string | null>(null);
   const [status, setStatus] = useState<HistoryStatus | null>(null);
 
-  async function loadHistory() {
-    if (!eventCategoryId?.trim()) {
-      setError("Renseignez d'abord l'Event Category ID.");
-      return;
-    }
-
+  const loadHistory = useCallback(async () => {
     setLoading(true);
     setError(null);
     setStatus(null);
@@ -416,10 +410,7 @@ export function useLoadHistory() {
       console.log("╔══════════════════════════════════════════╗");
       console.log("║       useLoadHistory — FETCH             ║");
       console.log("╚══════════════════════════════════════════╝");
-      console.log("📡 eventCategoryId :", eventCategoryId.trim());
-
       const params = new URLSearchParams({
-        eventCategoryId: eventCategoryId.trim(),
         parentEventCategoryId: "8035",
         fixtures: "true",
       });
@@ -531,7 +522,7 @@ export function useLoadHistory() {
 
       if (!data.fixtures?.length) {
         throw new Error(
-          "Aucun fixture récupéré — vérifiez l'Event Category ID.",
+          "Aucun résultat récupéré pour cette ligue.",
         );
       }
 
@@ -581,7 +572,7 @@ export function useLoadHistory() {
     } finally {
       setLoading(false);
     }
-  }
+  }, [replaceMatches, setSeasonHistory]);
 
   return { loadHistory, loading, error, status };
 }

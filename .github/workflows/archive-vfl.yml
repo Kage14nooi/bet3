@@ -1,0 +1,38 @@
+name: Archive VFL season data
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: archive-vfl-season-data
+  cancel-in-progress: false
+
+jobs:
+  archive:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: scripts/collector/package-lock.json
+
+      - name: Install collector dependencies
+        run: npm ci --prefix scripts/collector
+
+      - name: Collect fixtures, odds, and results
+        run: npm run collect --prefix scripts/collector
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          VFL_PARENT_CATEGORY_ID: "8035"
+          RETENTION_DAYS: "60"

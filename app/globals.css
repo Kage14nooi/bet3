@@ -67,7 +67,8 @@ body {
   min-height: 100%;
   color: #eef1ff;
   -webkit-tap-highlight-color: transparent;
-  overscroll-behavior: none;
+  /* Ne pas bloquer "tirer vers le bas pour actualiser" sur telephone. */
+  overscroll-behavior-y: auto;
 }
 
 body {

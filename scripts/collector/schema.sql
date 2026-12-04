@@ -37,3 +37,4 @@ CREATE INDEX IF NOT EXISTS vfl_matches_day_idx
 CREATE INDEX IF NOT EXISTS vfl_matches_season_result_idx
   ON vfl_matches (season_id, round_number)
   WHERE home_goals IS NOT NULL AND away_goals IS NOT NULL;
+ALTER TABLE vfl_matches ADD COLUMN IF NOT EXISTS markets JSONB;

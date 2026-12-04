@@ -39,5 +39,5 @@ jobs:
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           VFL_PARENT_CATEGORY_ID: "8035"
-          RETENTION_DAYS: "60"
+          RETENTION_DAYS: "30"
           COLLECT_LOOP_SECONDS: "40"

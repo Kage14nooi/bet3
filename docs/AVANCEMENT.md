@@ -8,6 +8,17 @@ Derniere mise a jour : 2026-12-04
 
 
 ## Faits mesures (a ne pas contredire sans nouvelle mesure)
+- **Archivage de marches supplementaires (2026-12-04)** : l'API `/matches`
+  expose 33 marches par match (1X2, score exact, total de buts 0-6, multi-buts
+  "total superieur a 4", +/- 0.5..3.5, G/NG, totaux par equipe, mi-temps...).
+  Le collecteur enregistre desormais a l'ouverture, dans `vfl_matches.markets`
+  (JSONB, jamais ecrase) : `Total de buts`, `Multi-Buts`, `+/-`, `G/NG`,
+  `Score exact`. ~1,3 Ko/match (~9,5 Mo/jour) : `RETENTION_DAYS` passe a 30.
+  Objectif : tester si les >= 5 buts sortent plus souvent que leur cote
+  (`Multi-Buts` "superieur a 4" / `Total de buts` 5 et 6) et si les marches sont
+  coherents entre eux. Les cotes de ces marches n'existent pas apres le match :
+  seuls les matchs collectes apres cette date ont `markets`. A analyser quand
+  >= 1000 matchs auront `markets`.
 - **Plafond mesure sur 330 matchs avec cotes (2026-12-04)** : le jeu suit ses
   cotes (calibration bonne : proba attendue ~ frequence reelle par tranche).
   Plafond theorique de precision sur tous les matchs = moyenne de la proba du

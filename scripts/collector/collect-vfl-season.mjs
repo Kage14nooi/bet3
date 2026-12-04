@@ -70,6 +70,31 @@ function getOneXTwo(match) {
   return { home: oddsFor("1"), draw: oddsFor("X"), away: oddsFor("2") };
 }
 
+// Marches archives a l'ouverture (autres que 1X2) : on garde seulement ceux utiles
+// a l'etude pour rester sous la limite gratuite de Neon (~0,7 Ko par match).
+const ARCHIVED_MARKETS = new Set([
+  "Total de buts",
+  "Multi-Buts",
+  "+/-",
+  "G/NG",
+  "Score exact",
+]);
+
+function getArchivedMarkets(match) {
+  const out = {};
+  for (const betType of match.eventBetTypes ?? []) {
+    const name = betType.name?.trim();
+    if (!name || !ARCHIVED_MARKETS.has(name)) continue;
+    for (const item of betType.eventBetTypeItems ?? []) {
+      const odds = Number(item.odds);
+      if (!item.shortName || !Number.isFinite(odds) || odds <= 0) continue;
+      // Les differentes lignes de "+/-" ont des selections distinctes ("> 2.5"...).
+      (out[name] ??= {})[String(item.shortName).trim()] = Math.round(odds * 100) / 100;
+    }
+  }
+  return Object.keys(out).length ? out : null;
+}
+
 async function fetchJson(url) {
   const response = await fetch(url, {
     headers,
@@ -142,6 +167,7 @@ function toRecord(seasonId, round, match) {
     latestOddsAway: null,
     homeGoals: null,
     awayGoals: null,
+    markets: null,
   };
 }
 
@@ -198,6 +224,7 @@ async function upsertMatchRows(records) {
     latest_odds_away: record.latestOddsAway,
     home_goals: record.homeGoals,
     away_goals: record.awayGoals,
+    markets: record.markets ?? null,
   }));
 
   await sql`
@@ -217,7 +244,8 @@ async function upsertMatchRows(records) {
       odds_updated_at,
       home_goals,
       away_goals,
-      result_captured_at
+      result_captured_at,
+      markets
     )
     SELECT
       season_id,
@@ -235,7 +263,8 @@ async function upsertMatchRows(records) {
       CASE WHEN latest_odds_home IS NOT NULL THEN NOW() END,
       home_goals,
       away_goals,
-      CASE WHEN home_goals IS NOT NULL AND away_goals IS NOT NULL THEN NOW() END
+      CASE WHEN home_goals IS NOT NULL AND away_goals IS NOT NULL THEN NOW() END,
+      markets
     FROM jsonb_to_recordset(${JSON.stringify(databaseRows)}::jsonb) AS input_rows(
       season_id TEXT,
       round_number SMALLINT,
@@ -250,7 +279,8 @@ async function upsertMatchRows(records) {
       latest_odds_draw NUMERIC,
       latest_odds_away NUMERIC,
       home_goals SMALLINT,
-      away_goals SMALLINT
+      away_goals SMALLINT,
+      markets JSONB
     )
     ON CONFLICT (season_id, round_number, home_team, away_team) DO UPDATE SET
       match_day = EXCLUDED.match_day,
@@ -267,6 +297,7 @@ async function upsertMatchRows(records) {
       END,
       home_goals = COALESCE(EXCLUDED.home_goals, vfl_matches.home_goals),
       away_goals = COALESCE(EXCLUDED.away_goals, vfl_matches.away_goals),
+      markets = COALESCE(vfl_matches.markets, EXCLUDED.markets),
       result_captured_at = CASE
         WHEN EXCLUDED.home_goals IS NOT NULL AND EXCLUDED.away_goals IS NOT NULL THEN NOW()
         ELSE vfl_matches.result_captured_at
@@ -418,6 +449,7 @@ async function main() {
       record.latestOddsHome = odds.home;
       record.latestOddsDraw = odds.draw;
       record.latestOddsAway = odds.away;
+      record.markets = getArchivedMarkets(match);
       const recordKey = [seasonId, record.roundNumber, record.homeTeam, record.awayTeam].join("|");
       records.set(recordKey, record);
       knownScheduleKeys.set(
@@ -490,6 +522,7 @@ async function main() {
         latestOddsHome: previous?.latestOddsHome ?? null,
         latestOddsDraw: previous?.latestOddsDraw ?? null,
         latestOddsAway: previous?.latestOddsAway ?? null,
+        markets: previous?.markets ?? null,
       });
       matchedResults += 1;
     }

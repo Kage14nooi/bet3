@@ -275,34 +275,56 @@ async function upsertMatchRows(records) {
 }
 
 async function markSeasonStatuses(activeSeasonId) {
+  // Taille reelle de la saison = plus grand round observe.
   await sql`
     UPDATE vfl_seasons AS seasons
     SET
-      status = 'completed',
-      completed_at = COALESCE(completed_at, NOW()),
-      last_round_started_at = COALESCE(
-        last_round_started_at,
-        (
-          SELECT MAX(matches.round_starts_at)
-          FROM vfl_matches AS matches
-          WHERE matches.season_id = seasons.season_id
-            AND matches.round_number = seasons.expected_rounds
-        )
-      )
-    WHERE expected_rounds IS NOT NULL
-      AND (
-        SELECT COUNT(*)
-        FROM vfl_matches AS matches
-        WHERE matches.season_id = seasons.season_id
-          AND matches.home_goals IS NOT NULL
-          AND matches.away_goals IS NOT NULL
-      ) >= seasons.expected_rounds * 10
+      expected_rounds = observed.max_round,
+      last_round_started_at = observed.last_start
+    FROM (
+      SELECT season_id,
+             MAX(round_number) AS max_round,
+             MAX(round_starts_at) AS last_start
+      FROM vfl_matches
+      GROUP BY season_id
+    ) AS observed
+    WHERE observed.season_id = seasons.season_id
   `;
 
+  // Saison en cours : toujours 'active'.
   await sql`
     UPDATE vfl_seasons
-    SET status = 'incomplete'
-    WHERE status = 'active' AND season_id <> ${activeSeasonId}
+    SET status = 'active', completed_at = NULL
+    WHERE season_id = ${activeSeasonId}
+  `;
+
+  // Saison terminee : une saison plus recente existe ET tous ses rounds
+  // (1..max) ont leurs 10 scores. Sinon 'incomplete' (ex: collecte lancee en
+  // cours de saison ou rounds manques).
+  await sql`
+    UPDATE vfl_seasons AS seasons
+    SET
+      status = CASE
+        WHEN (
+          SELECT COUNT(*)
+          FROM vfl_matches AS matches
+          WHERE matches.season_id = seasons.season_id
+            AND matches.home_goals IS NOT NULL
+            AND matches.away_goals IS NOT NULL
+        ) = seasons.expected_rounds * 10 THEN 'completed'
+        ELSE 'incomplete'
+      END,
+      completed_at = CASE
+        WHEN (
+          SELECT COUNT(*)
+          FROM vfl_matches AS matches
+          WHERE matches.season_id = seasons.season_id
+            AND matches.home_goals IS NOT NULL
+            AND matches.away_goals IS NOT NULL
+        ) = seasons.expected_rounds * 10 THEN COALESCE(completed_at, NOW())
+        ELSE NULL
+      END
+    WHERE season_id <> ${activeSeasonId}
   `;
 }
 
@@ -350,13 +372,11 @@ async function main() {
     throw new Error("Bet261 did not provide an active season and round.");
   }
 
-  const seasonMetadata = new Map(
-    (leagueDetails.subCategories ?? []).map((category) => [
-      String(category.id),
-      Math.round(Number(category.eventsCount) / 10) || null,
-    ]),
-  );
-  const expectedRounds = seasonMetadata.get(String(activeSeasonId)) ?? null;
+  // Une saison VFL = 37 ou 38 rounds de 10 matchs. `eventsCount` de l'API ne
+  // compte que les evenements restants (il diminue pendant la saison) : on ne
+  // l'utilise pas. `expected_rounds` est deduit dans markSeasonStatuses() du plus
+  // grand numero de round observe pour la saison.
+  const expectedRounds = null;
   const knownRoundStarts = new Map();
   for (const round of calendar.rounds ?? []) {
     if (String(round.eventCategoryId) === String(activeSeasonId)) {

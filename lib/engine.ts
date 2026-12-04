@@ -216,6 +216,23 @@ export function simulateFixture(
       prob: Math.max(5, Math.round(prob * 100)),
     }));
 
+  // Score le plus probable PARMI ceux qui correspondent a chaque resultat (pour
+  // afficher un score coherent avec le pronostic 1/X/2 retenu).
+  const bestScoreByOutcome: Record<"home" | "draw" | "away", string> = {
+    home: "1-0",
+    draw: "1-1",
+    away: "0-1",
+  };
+  const bestProb = { home: -1, draw: -1, away: -1 };
+  for (const [score, prob] of Object.entries(scoreMap)) {
+    const [h, a] = score.split("-").map(Number);
+    const k = h > a ? "home" : h === a ? "draw" : "away";
+    if (prob > bestProb[k]) {
+      bestProb[k] = prob;
+      bestScoreByOutcome[k] = score;
+    }
+  }
+
   const predictedWinner =
     homeProb > awayProb && homeProb > drawProb
       ? "home"
@@ -260,6 +277,7 @@ export function simulateFixture(
     predicted_winner: predictedWinner,
     confidence,
     exact_score_prediction: topScores[0].score,
+    best_score_by_outcome: bestScoreByOutcome,
     predicted_total_goals: predictedTotalGoals,
     total_goals_probs: totalGoalsProbs.map((p) => Number(p.toFixed(4))),
     value_bet_suggestion: valueBet,

@@ -8,6 +8,14 @@ Derniere mise a jour : 2026-12-04
 
 
 ## Faits mesures (a ne pas contredire sans nouvelle mesure)
+- **Bouton "Predire" ameliore (2026-12-04)** : mesure walk-forward sur 430 matchs avec
+  cotes (decouverte 258 / test 172) : Elo/Poisson seul = 52,3 % de precision, log loss
+  1,001 ; cotes seules = 57,6 %, 0,970. Le melange optimal en decouverte est ~90 %
+  cotes + 10 % Elo/Poisson (`MARKET_WEIGHT = 0.9` dans `lib/predict1X2.ts`). Elo/Poisson
+  n'apporte pratiquement rien au-dela des cotes (utile surtout pour les buts). Le score
+  affiche est desormais le plus probable parmi ceux du resultat choisi
+  (`best_score_by_outcome`). Les LLM (Groq/Gemini) n'ajoutent aucune information
+  predictive sur un jeu aleatoire : a n'utiliser, au mieux, que pour expliquer.
 - **Effets d'equipe par saison (`lib/ml/seasons.ts`, 2026-12-04, 610 matchs, 2 saisons)** :
   correlation entre equipes (bruit ~ +-0,32) ; **dans la saison** (1re vs 2e moitie) :
   buts marques 0,69, buts encaisses 0,46, resultats vs cotes -0,09 ; **entre saisons** :

@@ -8,6 +8,8 @@ import type {
 } from "@/types";
 import { buildStats, simulateFixture } from "@/lib/engine";
 
+const MARKET_WEIGHT = 0.9;
+
 function marketProbabilities(
   odds: UpcomingFixture["odds"],
 ): { home: number; draw: number; away: number } | null {
@@ -131,23 +133,41 @@ export function predictSeason1X2(
   const stats = buildStats(orderedMatches);
   const predictions = fixtures.map((fixture) => {
     const model = simulateFixture(fixture, stats);
-    const modelProbabilities = {
+    const eloPoisson = {
       home: model.home_win_prob / 100,
       draw: model.draw_prob / 100,
       away: model.away_win_prob / 100,
     };
     const market = marketProbabilities(fixture.odds);
+    // Mesure walk-forward sur l'archive Neon (430 matchs avec cotes) : Elo/Poisson
+    // seul = 52 % de precision / log loss 1,00 ; cotes seules = 57,6 % / 0,970 ; le
+    // meilleur melange sur la periode de decouverte est ~90 % cotes + 10 % Elo/Poisson.
+    // Sans cotes, on retombe sur Elo/Poisson seul.
+    const modelProbabilities = market
+      ? {
+          home: MARKET_WEIGHT * market.home + (1 - MARKET_WEIGHT) * eloPoisson.home,
+          draw: MARKET_WEIGHT * market.draw + (1 - MARKET_WEIGHT) * eloPoisson.draw,
+          away: MARKET_WEIGHT * market.away + (1 - MARKET_WEIGHT) * eloPoisson.away,
+        }
+      : eloPoisson;
+    const best = Math.max(
+      modelProbabilities.home,
+      modelProbabilities.draw,
+      modelProbabilities.away,
+    );
     const predictedWinner: PredictedWinner =
-      model.predicted_winner === "home" || model.predicted_winner === "away"
-        ? model.predicted_winner
-        : "draw";
+      modelProbabilities.home === best
+        ? "home"
+        : modelProbabilities.away === best
+          ? "away"
+          : "draw";
     const confidence: Confidence =
-      model.confidence === "high" || model.confidence === "medium"
-        ? model.confidence
-        : "low";
+      best >= 0.6 ? "high" : best >= 0.45 ? "medium" : "low";
     const dataWarnings = [
-      "Confiance heuristique : le modele n'est pas encore calibre hors echantillon.",
-      "La forme recente est affichee comme contexte, sans poids arbitraire dans le calcul.",
+      market
+        ? "Probabilites = 90 % cotes du marche + 10 % Elo/Poisson (melange mesure sur l'archive)."
+        : "Cotes indisponibles : Elo/Poisson seul, moins fiable que les cotes.",
+      "Les cotes du jeu sont le meilleur indicateur mesure ; l'ecart avec le marche reste faible.",
     ];
 
     if (!market) {
@@ -201,7 +221,7 @@ export function predictSeason1X2(
       confidence,
       expectedGoalsHome: model.expected_goals_home,
       expectedGoalsAway: model.expected_goals_away,
-      mostLikelyScore: model.exact_score_prediction,
+      mostLikelyScore: model.best_score_by_outcome[predictedWinner],
       predictedTotalGoals: model.predicted_total_goals,
       totalGoalsProbabilities: model.total_goals_probs,
       homeForm: summarizeTeamForm(orderedMatches, fixture.home),

@@ -11,12 +11,16 @@ export function WalkForwardCard({
   error,
   historyCount,
   predictionArchive,
+  bare = false,
 }: {
   evaluation: WalkForwardEvaluation | null;
   error: string | null;
   historyCount: number;
   predictionArchive: RecordedOneXTwoPrediction[];
+  /** Sans cadre propre (quand la fiche est déjà dans un bloc repliable). */
+  bare?: boolean;
 }) {
+  const Wrapper = bare ? "div" : Card;
   const settledPredictions = predictionArchive.filter(
     (prediction) => prediction.actualOutcome !== null,
   );
@@ -31,7 +35,7 @@ export function WalkForwardCard({
   ).length;
 
   return (
-    <Card className="dashboard-evaluation">
+    <Wrapper className="dashboard-evaluation">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <CardTitle className="mb-1">Controle historique 1X2</CardTitle>
@@ -131,6 +135,6 @@ export function WalkForwardCard({
           Stockage local au navigateur · pas encore synchronise entre appareils
         </p>
       </div>
-    </Card>
+    </Wrapper>
   );
 }

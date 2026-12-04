@@ -1164,6 +1164,7 @@ import { StatusBadge } from "@/components/ui/StatusBadge";
 import { AnalysisCard } from "@/components/modules/AnalysisCard";
 import { Prediction1X2Card } from "@/components/modules/Prediction1X2Card";
 import { WalkForwardCard } from "@/components/modules/WalkForwardCard";
+import { Collapsible } from "@/components/ui/Collapsible";
 import { AIModeSelector } from "@/components/ui/AIModeSelector";
 
 // ─── Panneau Clés API ─────────────────────────────────────────────────────────
@@ -1465,110 +1466,198 @@ export function DashboardModule() {
 
   const missingKeys = !apiStatus.groq_set || !apiStatus.gemini_set;
 
+  const settled = predictionArchive.filter((p) => p.actualOutcome !== null);
+  const settledCorrect = settled.filter(
+    (p) => p.predictedWinner === p.actualOutcome,
+  ).length;
+  const reliabilitySummary =
+    evaluation && evaluation.accuracy != null
+      ? `Replay : ${(evaluation.accuracy * 100).toFixed(1)}% sur ${evaluation.evaluatedMatches} matchs` +
+        (settled.length
+          ? ` · vos pronostics : ${settledCorrect}/${settled.length}`
+          : "")
+      : `${matches.length}/30 résultats avant le premier test`;
+
   return (
-    <div className="dashboard-workspace animate-fade-up">
-      {/* ── Header ── */}
-      <div className="dashboard-toolbar flex items-center justify-between px-1">
-        <div className="flex items-center gap-2">
-          <ApiKeyBadge label="Groq" isSet={apiStatus.groq_set} />
-          <ApiKeyBadge label="Gemini" isSet={apiStatus.gemini_set} />
+    <div className="dashboard-workspace animate-fade-up space-y-4">
+      {/* ── Barre d'état : l'essentiel seulement ── */}
+      <div className="dashboard-toolbar flex items-center justify-between gap-3 px-1">
+        <div className="flex items-center gap-2 text-[11px] text-white/50">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-white/[0.05] px-2.5 py-1">
+            <span className="h-1.5 w-1.5 rounded-full bg-emerald-300" />
+            Round{" "}
+            <span className="font-mono font-semibold text-white">
+              {predictionRound ?? "—"}
+            </span>
+          </span>
+          <span className="hidden sm:inline">
+            {matches.length} résultats en mémoire
+          </span>
         </div>
         <button
           onClick={() => setShowApi(true)}
-          className="flex items-center gap-1.5 text-[11px] font-medium text-white/40
-            hover:text-white/70 bg-white/[0.04] hover:bg-white/[0.08]
-            border border-white/[0.08] hover:border-white/[0.14]
-            px-3 py-1.5 rounded-full transition-all duration-200"
+          aria-label="Réglages"
+          className="flex items-center gap-1.5 rounded-full border border-white/[0.08] bg-white/[0.04] px-3 py-1.5 text-[11px] font-medium text-white/45 transition-all duration-200 hover:border-white/[0.14] hover:bg-white/[0.08] hover:text-white/70"
         >
           <span>⚙</span>
-          <span>Clés API</span>
+          <span>Réglages</span>
         </button>
       </div>
 
-      {/* ── Alerte clés manquantes ── */}
-      {missingKeys && (
-        <div className="dashboard-alert flex items-start gap-3 rounded-xl bg-amber-500/5 border border-amber-500/20 px-4 py-3">
-          <span className="text-amber-400 text-base shrink-0 mt-0.5">⚠️</span>
+      {/* ── Action principale : prochains matchs + prédire ── */}
+      <Card className="dashboard-source">
+        <div className="flex items-end justify-between gap-3">
           <div>
-            <p className="text-[12px] font-semibold text-amber-400">
-              {!apiStatus.groq_set && !apiStatus.gemini_set
-                ? "Clés Groq et Gemini manquantes"
-                : !apiStatus.groq_set
-                  ? "Clé Groq manquante"
-                  : "Clé Gemini manquante"}
-            </p>
-            <p className="text-[11px] text-white/40 mt-0.5">
-              <button
-                onClick={() => setShowApi(true)}
-                className="text-amber-400 underline underline-offset-2 hover:text-amber-300"
-              >
-                Configurer via ⚙ Clés API →
-              </button>
+            <CardTitle className="mb-0.5">Prochains matchs</CardTitle>
+            <p className="text-[11px] text-white/40">
+              Cotes 1X2 · Round {predictionRound ?? "—"}
+              {!!upcomingFixtures.length && ` · ${upcomingFixtures.length} matchs`}
             </p>
           </div>
+          <button
+            onClick={loadUpcomingFixtures}
+            disabled={fLoading}
+            className="text-[11px] text-white/40 underline-offset-2 hover:text-white/70 hover:underline disabled:opacity-40"
+          >
+            {fLoading ? "Mise à jour…" : "Actualiser"}
+          </button>
         </div>
-      )}
 
-      {/* ── Résumé ── */}
-      <div className="dashboard-stats grid grid-cols-2 gap-3">
-        <Card className="text-center py-5">
-          <p className="text-xs text-white/40 mb-1">Matchs</p>
-          <p className="font-display text-4xl text-accent-green">
-            {matches.length}
-          </p>
-        </Card>
-        <Card className="text-center py-5">
-          <p className="text-xs text-white/40 mb-1">Journée J</p>
-          <p className="font-display text-4xl text-accent-blue">
-            {predictionRound ?? "—"}
-          </p>
-        </Card>
-      </div>
+        {fError && <StatusBadge status="error" message={fError} className="mt-3" />}
 
-      {/* ── Saison ── */}
-      <Card className="dashboard-source">
-        <CardTitle>🏆 Historique de la ligue</CardTitle>
-        <div className="space-y-3 mt-2">
+        {!upcomingFixtures.length && !fLoading && !fError && (
+          <Button
+            size="lg"
+            variant="ghost"
+            onClick={loadUpcomingFixtures}
+            className="mt-3"
+          >
+            Charger les prochains matchs et cotes
+          </Button>
+        )}
+
+        {!!upcomingFixtures.length && (
+          <div className="mt-3 overflow-hidden rounded-xl border border-white/[0.07]">
+            <div className="grid grid-cols-[minmax(0,1fr)_repeat(3,2.5rem)] items-center gap-2 border-b border-white/[0.07] bg-white/[0.025] px-3 py-2 text-[9px] uppercase tracking-wider text-white/35">
+              <span>Match</span>
+              <span className="text-center">1</span>
+              <span className="text-center">X</span>
+              <span className="text-center">2</span>
+            </div>
+            <div className="divide-y divide-white/[0.06]">
+              {upcomingFixtures.map((fixture) => (
+                <div
+                  key={fixture.matchId}
+                  className="grid grid-cols-[minmax(0,1fr)_repeat(3,2.5rem)] items-center gap-2 px-3 py-3"
+                >
+                  <div className="min-w-0">
+                    <p className="truncate text-xs font-semibold text-white/85">
+                      {fixture.home} <span className="text-white/35">vs</span>{" "}
+                      {fixture.away}
+                    </p>
+                    <p className="mt-1 text-[10px] tabular-nums text-white/35">
+                      {new Date(fixture.scheduledAt).toLocaleTimeString("fr-FR", {
+                        hour: "2-digit",
+                        minute: "2-digit",
+                      })}
+                    </p>
+                  </div>
+                  {[fixture.odds.home, fixture.odds.draw, fixture.odds.away].map(
+                    (odds, index) => (
+                      <span
+                        key={`${fixture.matchId}-${index}`}
+                        className="rounded-md bg-white/[0.04] py-2 text-center font-mono text-xs font-semibold tabular-nums text-emerald-300"
+                      >
+                        {typeof odds === "number" ? odds.toFixed(2) : "—"}
+                      </span>
+                    ),
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {!!upcomingFixtures.length && (
+          <div className="mt-4 space-y-2">
+            {!historyLoaded && (
+              <StatusBadge
+                status="info"
+                message="Synchronisation de l'historique en cours…"
+              />
+            )}
+            {historyLoaded && !canAnalyze && (
+              <StatusBadge
+                status="info"
+                message="Il faut au moins 10 résultats historiques pour prédire."
+              />
+            )}
+            <Button
+              size="lg"
+              variant={canPredict ? "primary" : "ghost"}
+              onClick={runPrediction}
+              loading={pLoading}
+              disabled={!canPredict}
+            >
+              {pLoading ? "Calcul des prédictions…" : "Prédire ces matchs"}
+            </Button>
+            {pError && <StatusBadge status="error" message={pError} />}
+          </div>
+        )}
+      </Card>
+
+      {/* ── Résultat : prédictions (détails repliés dans chaque fiche) ── */}
+      {predictions1X2 && <Prediction1X2Card result={predictions1X2} />}
+
+      {/* ── Secondaire : repliable ── */}
+      <Collapsible title="Fiabilité du modèle" summary={reliabilitySummary}>
+        <WalkForwardCard
+          bare
+          evaluation={evaluation}
+          error={evaluationError}
+          historyCount={matches.length}
+          predictionArchive={predictionArchive}
+        />
+      </Collapsible>
+
+      <Collapsible
+        title="Détails de la saison"
+        summary={
+          historyLoaded
+            ? `${seasonHistory.completedRounds} rounds · phase ${seasonHistory.nextPhase.toLowerCase()}`
+            : "Historique en cours de synchronisation"
+        }
+      >
+        <div className="space-y-3">
           <button
             onClick={loadHistory}
             disabled={hLoading}
-            className={`w-full flex items-center justify-center gap-2 py-2.5 rounded-xl text-sm font-semibold border transition-all duration-200
-              ${
-                hLoading
-                  ? "bg-white/[0.03] text-white/20 border-white/[0.06] cursor-not-allowed"
-                  : historyLoaded
-                    ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/25 hover:bg-emerald-500/20"
-                    : "bg-sky-500/10 text-sky-400 border-sky-500/25 hover:bg-sky-500/20"
-              }`}
+            className={`flex w-full items-center justify-center gap-2 rounded-xl border py-2.5 text-sm font-semibold transition-all duration-200 ${
+              hLoading
+                ? "cursor-not-allowed border-white/[0.06] bg-white/[0.03] text-white/20"
+                : "border-sky-500/25 bg-sky-500/10 text-sky-400 hover:bg-sky-500/20"
+            }`}
           >
             {hLoading ? (
               <>
-                <span className="w-3.5 h-3.5 rounded-full border-2 border-sky-400/40 border-t-sky-400 animate-spin" />
-                Chargement rounds 1→38…
+                <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-sky-400/40 border-t-sky-400" />
+                Chargement des rounds…
               </>
             ) : historyLoaded ? (
-              `✓ ${seasonHistory.completedRounds} rounds · ${seasonHistory.fixtures.length} fixtures — Actualiser`
+              `${seasonHistory.completedRounds} rounds · ${seasonHistory.fixtures.length} matchs — Actualiser`
             ) : (
-              "📡 Charger l'historique de la saison"
+              "Charger l'historique de la saison"
             )}
           </button>
-
-          {/* Erreur */}
-          {hError && (
-            <p className="text-[11px] text-red-400 bg-red-500/10 border border-red-500/20 rounded-xl px-3 py-2">
-              ❌ {hError}
-            </p>
-          )}
-
-          {/* Stats si chargé */}
+          {hError && <StatusBadge status="error" message={hError} />}
           {historyLoaded && seasonHistory && (
-            <div className="space-y-2">
-              <div className="flex items-center justify-between rounded-xl bg-black/20 border border-white/[0.06] px-3 py-2">
+            <>
+              <div className="flex items-center justify-between rounded-xl border border-white/[0.06] bg-black/20 px-3 py-2">
                 <div>
-                  <p className="text-[9px] text-white/25 uppercase tracking-widest">
+                  <p className="text-[9px] uppercase tracking-widest text-white/25">
                     Prochain round
                   </p>
-                  <p className="font-mono font-black text-white text-base">
+                  <p className="font-mono text-base font-black text-white">
                     Round{" "}
                     <span className="text-emerald-400">
                       {seasonHistory.nextRoundId}
@@ -1581,187 +1670,81 @@ export function DashboardModule() {
                 {[
                   {
                     label: "Moy. buts",
-                    value:
-                      seasonHistory.seasonSummary.avgGoalsPerMatch.toFixed(2),
-                    color: "text-white",
+                    value: seasonHistory.seasonSummary.avgGoalsPerMatch.toFixed(2),
                   },
                   {
                     label: "Over 3.5",
                     value: `${Math.round(seasonHistory.seasonSummary.over35Rate * 100)}%`,
-                    color:
-                      seasonHistory.seasonSummary.over35Rate >= 0.45
-                        ? "text-orange-400"
-                        : "text-white/60",
                   },
                   {
                     label: "BTTS",
                     value: `${Math.round(seasonHistory.seasonSummary.bttsRate * 100)}%`,
-                    color: "text-violet-400",
                   },
                 ].map((s) => (
                   <div
                     key={s.label}
-                    className="rounded-xl bg-white/[0.03] border border-white/[0.06] p-2 text-center"
+                    className="rounded-xl border border-white/[0.06] bg-white/[0.03] p-2 text-center"
                   >
-                    <p className={`font-mono font-black text-base ${s.color}`}>
+                    <p className="font-mono text-base font-black text-white">
                       {s.value}
                     </p>
-                    <p className="text-[9px] text-white/25 mt-0.5">{s.label}</p>
+                    <p className="mt-0.5 text-[9px] text-white/25">{s.label}</p>
                   </div>
                 ))}
               </div>
+            </>
+          )}
+        </div>
+      </Collapsible>
+
+      <Collapsible
+        title="Outils avancés (IA)"
+        summary="Analyse statistique par IA · clés API · optionnel"
+      >
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center gap-2">
+            <ApiKeyBadge label="Groq" isSet={apiStatus.groq_set} />
+            <ApiKeyBadge label="Gemini" isSet={apiStatus.gemini_set} />
+            <button
+              onClick={() => setShowApi(true)}
+              className="text-[11px] text-white/45 underline underline-offset-2 hover:text-white/70"
+            >
+              Configurer les clés
+            </button>
+          </div>
+          {missingKeys && (
+            <p className="text-[11px] text-amber-300/70">
+              Une clé manque : l&apos;analyse IA peut échouer. Les prédictions 1X2
+              ci-dessus n&apos;en ont pas besoin.
+            </p>
+          )}
+          <AIModeSelector
+            value={aiMode}
+            onChange={setAiMode}
+            disabled={pLoading || aLoading}
+          />
+          {!canAnalyze && (
+            <StatusBadge
+              status="info"
+              message="Historique en synchronisation ou données insuffisantes pour analyser."
+            />
+          )}
+          <Button
+            size="lg"
+            onClick={runAnalysis}
+            loading={aLoading}
+            disabled={!canAnalyze}
+          >
+            Lancer l&apos;analyse IA
+          </Button>
+          {aError && <StatusBadge status="error" message={aError} />}
+          {analysis && (
+            <div className="dashboard-analysis-result">
+              <AnalysisCard analysis={analysis} />
             </div>
           )}
-
-          <div className="space-y-2 border-t border-white/[0.07] pt-3">
-            <div className="flex items-end justify-between gap-3">
-              <div>
-                <h2 className="text-sm font-semibold text-white">
-                  Prochains matchs
-                </h2>
-                <p className="mt-0.5 text-[10px] text-white/35">
-                  Cotes 1X2 · Round {predictionRound ?? "—"}
-                </p>
-              </div>
-              {!!upcomingFixtures.length && (
-                <span className="text-[10px] tabular-nums text-white/35">
-                  {upcomingFixtures.length} matchs
-                </span>
-              )}
-            </div>
-            <Button
-              size="lg"
-              variant={upcomingFixtures.length ? "primary" : "ghost"}
-              onClick={loadUpcomingFixtures}
-              loading={fLoading}
-            >
-              {fLoading
-                ? "Chargement des matchs Bet261…"
-                : upcomingFixtures.length
-                  ? "Actualiser les cotes"
-                  : "Charger les prochains matchs et cotes"}
-            </Button>
-            {fError && (
-              <StatusBadge status="error" message={fError} className="mt-2" />
-            )}
-            {!!upcomingFixtures.length && (
-              <div className="overflow-hidden rounded-xl border border-white/[0.07]">
-                <div className="grid grid-cols-[minmax(0,1fr)_repeat(3,2.5rem)] items-center gap-2 border-b border-white/[0.07] bg-white/[0.025] px-3 py-2 text-[9px] uppercase tracking-wider text-white/35">
-                  <span>Match · Round {predictionRound}</span>
-                  <span className="text-center">1</span>
-                  <span className="text-center">X</span>
-                  <span className="text-center">2</span>
-                </div>
-                <div className="divide-y divide-white/[0.06]">
-                  {upcomingFixtures.map((fixture) => (
-                    <div
-                      key={fixture.matchId}
-                      className="grid grid-cols-[minmax(0,1fr)_repeat(3,2.5rem)] items-center gap-2 px-3 py-3"
-                    >
-                      <div className="min-w-0">
-                        <p className="truncate text-xs font-semibold text-white/85">
-                          {fixture.home} <span className="text-white/35">vs</span>{" "}
-                          {fixture.away}
-                        </p>
-                        <p className="mt-1 text-[10px] tabular-nums text-white/35">
-                          {new Date(fixture.scheduledAt).toLocaleTimeString(
-                            "fr-FR",
-                            { hour: "2-digit", minute: "2-digit" },
-                          )}
-                        </p>
-                      </div>
-                      {[fixture.odds.home, fixture.odds.draw, fixture.odds.away].map(
-                        (odds, index) => (
-                          <span
-                            key={`${fixture.matchId}-${index}`}
-                            className="rounded-md bg-white/[0.04] py-2 text-center font-mono text-xs font-semibold tabular-nums text-emerald-300"
-                          >
-                            {typeof odds === "number" ? odds.toFixed(2) : "—"}
-                          </span>
-                        ),
-                      )}
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-            {!!upcomingFixtures.length && (
-              <div className="space-y-2 border-t border-white/[0.07] pt-3">
-                {!historyLoaded && (
-                  <StatusBadge
-                    status="info"
-                    message="Synchronisation de l'historique en cours…"
-                  />
-                )}
-                {historyLoaded && !canAnalyze && (
-                  <StatusBadge
-                    status="info"
-                    message="Il faut au moins 10 résultats historiques pour prédire."
-                  />
-                )}
-                <Button
-                  size="lg"
-                  variant={canPredict ? "primary" : "ghost"}
-                  onClick={runPrediction}
-                  loading={pLoading}
-                  disabled={!canPredict}
-                >
-                  {pLoading ? "Calcul des prédictions…" : "Prédire ces matchs"}
-                </Button>
-                {pError && (
-                  <StatusBadge status="error" message={pError} className="mt-2" />
-                )}
-              </div>
-            )}
-          </div>
         </div>
-      </Card>
-
-      {predictions1X2 && <Prediction1X2Card result={predictions1X2} />}
-      <WalkForwardCard
-        evaluation={evaluation}
-        error={evaluationError}
-        historyCount={matches.length}
-        predictionArchive={predictionArchive}
-      />
-
-      {/* ── Mode IA ── */}
-      <Card className="dashboard-mode">
-        <AIModeSelector
-          value={aiMode}
-          onChange={setAiMode}
-          disabled={pLoading || aLoading}
-        />
-      </Card>
-
-      {/* ── Analyse ── */}
-      <Card className="dashboard-analysis">
-        <CardTitle>📊 Analyse Statistique</CardTitle>
-        {!canAnalyze && (
-          <StatusBadge
-            status="info"
-            message="Historique en synchronisation ou données insuffisantes pour analyser."
-            className="mb-3"
-          />
-        )}
-        <Button
-          size="lg"
-          onClick={runAnalysis}
-          loading={aLoading}
-          disabled={!canAnalyze}
-        >
-          Lancer l&apos;analyse IA
-        </Button>
-        {aError && (
-          <StatusBadge status="error" message={aError} className="mt-3" />
-        )}
-      </Card>
-
-      {analysis && (
-        <div className="dashboard-analysis-result">
-          <AnalysisCard analysis={analysis} />
-        </div>
-      )}
+      </Collapsible>
 
       {showApi && (
         <ApiSettingsPanel

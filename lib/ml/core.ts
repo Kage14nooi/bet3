@@ -286,7 +286,7 @@ export function predictWithCoefficients(
   coeffs: NonNullable<StudyResult["model_coefficients"]>,
 ): MlFixturePrediction[] {
   if (coeffs.features.length !== FEATURE_NAMES.length) {
-    throw new Error("Le modele est en cours de mise a jour : il sera reentraine au prochain cycle (3 h).");
+    throw new Error("Le modele est en cours de mise a jour : il sera reentraine au prochain cycle (2 h).");
   }
   const { form, recent, teamSeason, lastSeason } = buildRows(matches);
   const prev = recent.slice(-5);

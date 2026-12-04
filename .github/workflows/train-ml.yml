@@ -1,11 +1,11 @@
 name: Train ML (apprentissage automatique)
 
-# Reentraine le modele toutes les 3 heures sur l'archive Neon, evalue en
+# Reentraine le modele toutes les 2 heures sur l'archive Neon, evalue en
 # walk-forward (donnees jamais vues) et enregistre le resultat dans ml_runs.
 # L'application (page /ml) lit ce resultat. Aucune intervention manuelle.
 on:
   schedule:
-    - cron: "17 */3 * * *"
+    - cron: "17 */2 * * *"
   workflow_dispatch:
 
 permissions:

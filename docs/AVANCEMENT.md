@@ -146,7 +146,7 @@ Derniere mise a jour : 2026-12-04
   - `lib/ml/store.ts` : lecture de `vfl_matches`, ecriture/lecture de la table
     `ml_runs` (JSONB, 200 derniers resultats gardes).
   - `scripts/ml-run.ts` : entraine, evalue, enregistre. Lance par
-    `.github/workflows/train-ml.yml` toutes les 3 h, sans intervention.
+    `.github/workflows/train-ml.yml` toutes les 2 h, sans intervention.
     Manuel : `npx tsx --env-file=.env.local scripts/ml-run.ts`.
   - `app/api/ml/route.ts` + page `/ml` (`components/modules/MlModule.tsx`) :
     affichent verdict, precision et log loss modele/marche, rentabilite apres

@@ -69,7 +69,7 @@ export function MlModule() {
       <Card>
         <CardTitle>Pas encore d&apos;apprentissage</CardTitle>
         <p className="text-sm text-white/60">
-          Le premier entraînement automatique n&apos;a pas encore eu lieu (toutes les 3 heures
+          Le premier entraînement automatique n&apos;a pas encore eu lieu (toutes les 2 heures
           via GitHub Actions).
         </p>
       </Card>
@@ -97,7 +97,7 @@ export function MlModule() {
         <p className="mt-3 text-sm leading-relaxed text-white/75">{r.verdict}</p>
         <p className="mt-2 text-[10px] text-white/35">
           Dernier apprentissage : {new Date(data.latest.generatedAt).toLocaleString("fr-FR")} ·
-          automatique, toutes les 3 h · données : Neon
+          automatique, toutes les 2 h · données : Neon
         </p>
       </Card>
 
@@ -106,7 +106,7 @@ export function MlModule() {
         <ol className="space-y-2 text-xs text-white/70">
           {[
             ["1", "Chaque 40 s, les cotes avant match et les scores sont enregistrés dans Neon."],
-            ["2", "Toutes les 3 h, le modèle se réentraîne sur tout l'historique."],
+            ["2", "Toutes les 2 h, le modèle se réentraîne sur tout l'historique."],
             ["3", "Il est testé match après match sur des résultats qu'il n'avait pas vus."],
             ["4", "Plus il y a de données, plus ses erreurs diminuent : la courbe ci-dessous le montre."],
           ].map(([n, t]) => (

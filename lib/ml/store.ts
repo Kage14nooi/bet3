@@ -75,3 +75,16 @@ export async function loadHistory(limit = 30) {
     return [];
   }
 }
+
+// Cache court en memoire (instances serveur "chaudes") : le dashboard et la page ML relancent les
+// predictions toutes les quelques secondes ; inutile de relire toute l'archive Neon a chaque fois.
+const cache = new Map<string, { at: number; value: unknown }>();
+async function cached<T>(key: string, ttlMs: number, fn: () => Promise<T>): Promise<T> {
+  const hit = cache.get(key);
+  if (hit && Date.now() - hit.at < ttlMs) return hit.value as T;
+  const value = await fn();
+  cache.set(key, { at: Date.now(), value });
+  return value;
+}
+export const loadPlayedMatchesCached = () => cached("played", 20_000, loadPlayedMatches);
+export const loadLatestStudyCached = () => cached("study", 60_000, loadLatestStudy);

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { predictWithCoefficients } from "@/lib/ml/core";
-import { loadLatestStudy, loadPlayedMatches } from "@/lib/ml/store";
+import { loadLatestStudyCached, loadPlayedMatchesCached } from "@/lib/ml/store";
 
 export const dynamic = "force-dynamic";
 
@@ -43,7 +43,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const latest = await loadLatestStudy();
+    const latest = await loadLatestStudyCached();
     const coefficients = latest?.result.model_coefficients;
     if (!latest || !coefficients) {
       return NextResponse.json(
@@ -52,7 +52,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const matches = await loadPlayedMatches();
+    const matches = await loadPlayedMatchesCached();
     const predictions = predictWithCoefficients(matches, parsed.data.fixtures, coefficients);
     const r = latest.result;
 

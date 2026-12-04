@@ -1427,6 +1427,8 @@ export function DashboardModule() {
   // Prédiction automatique à chaque nouveau round (activée par défaut, mémorisée).
   const [autoPredict, setAutoPredict] = useState(true);
   const lastAutoRound = useRef<number | null>(null);
+  const forcePredict = useRef(false);
+  const [refreshTick, setRefreshTick] = useState(0);
   useEffect(() => {
     try {
       if (window.localStorage.getItem("vfl-auto-predict") === "off") setAutoPredict(false);
@@ -1511,7 +1513,7 @@ export function DashboardModule() {
   useEffect(() => {
     const refreshTimer = window.setInterval(() => {
       void loadUpcomingFixtures();
-    }, 40_000);
+    }, 15_000);
 
     return () => window.clearInterval(refreshTimer);
   }, [loadUpcomingFixtures]);
@@ -1527,15 +1529,32 @@ export function DashboardModule() {
   // Dès qu'un nouveau round apparaît (et que l'historique est prêt), on lance
   // Prédire et PrédiML une seule fois pour ce round.
   useEffect(() => {
-    if (!autoPredict || !canPredict || predictionRound == null) return;
-    if (lastAutoRound.current === predictionRound) return;
+    const forced = forcePredict.current; // clic sur « Actualiser » : on recalcule dans tous les cas
+    if (!(autoPredict || forced) || !canPredict || predictionRound == null) return;
+    if (!forced && lastAutoRound.current === predictionRound) return;
+    forcePredict.current = false;
     lastAutoRound.current = predictionRound;
     void runPrediction();
     void runMlPrediction();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [autoPredict, canPredict, predictionRound]);
+  }, [autoPredict, canPredict, predictionRound, refreshTick]);
+
+  // Bouton « Actualiser » : recharge le nouveau round puis relance Prédire et PrédiML tout de suite.
+  async function refreshAll() {
+    forcePredict.current = true;
+    void loadHistory(); // en arrière-plan : on n'attend pas les scores pour prédire
+    await loadUpcomingFixtures();
+    setRefreshTick((t) => t + 1);
+  }
 
   const missingKeys = !apiStatus.groq_set || !apiStatus.gemini_set;
+
+  // Cohérence : on n'affiche que des prédictions du round actuellement chargé. Sans cela, quand un
+  // nouveau round arrive, les prédictions de l'ancien round (déjà joué) se mélangent aux nouvelles
+  // (Prédire répond tout de suite, PrédiML quelques secondes plus tard).
+  const predFresh = predictions1X2 && predictions1X2.day === predictionRound ? predictions1X2 : null;
+  const mlFresh = mlResult && mlResult.predictions[0]?.round === predictionRound ? mlResult : null;
+  const stale = Boolean((predictions1X2 && !predFresh) || (mlResult && !mlFresh));
 
   const settled = predictionArchive.filter((p) => p.actualOutcome !== null);
   const settledCorrect = settled.filter(
@@ -1589,6 +1608,17 @@ export function DashboardModule() {
           </p>
         </div>
       </div>
+
+      {/* ── Actualisation immédiate : nouveau round + prédictions ── */}
+      <button
+        type="button"
+        onClick={() => void refreshAll()}
+        disabled={fLoading || pLoading || mlLoading}
+        className="flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-accent-green to-accent-blue px-4 py-3 text-sm font-bold text-bg shadow-lg shadow-accent-green/25 transition-all hover:brightness-110 active:scale-[0.98] disabled:opacity-60"
+      >
+        <span className={fLoading || pLoading || mlLoading ? "animate-spin" : ""}>🔄</span>
+        {fLoading || pLoading || mlLoading ? "Actualisation en cours…" : "Actualiser : nouveau round et prédictions"}
+      </button>
 
       {/* ── Accès à l'avancement du machine learning ── */}
       <MlTeaser />
@@ -1748,9 +1778,14 @@ export function DashboardModule() {
       </Card>
 
       {/* ── Résultats : un bloc par modèle, les 10 matchs du round ── */}
-      <PicksSpotlight pred={predictions1X2} ml={mlResult} />
-      {predictions1X2 && <Prediction1X2Card result={predictions1X2} />}
-      {mlResult && <PredictionMlCard result={mlResult} />}
+      {stale && (
+        <p className="rounded-xl border border-accent-amber/25 bg-accent-amber/[0.06] px-3 py-2 text-center text-[11px] text-accent-amber/90">
+          Nouveau round détecté : mise à jour des prédictions…
+        </p>
+      )}
+      <PicksSpotlight pred={predFresh} ml={mlFresh} />
+      {predFresh && <Prediction1X2Card result={predFresh} />}
+      {mlFresh && <PredictionMlCard result={mlFresh} />}
 
       {/* ── Secondaire : repliable ── */}
       <Collapsible title="Fiabilité du modèle" summary={reliabilitySummary} icon="📊" accent="green">

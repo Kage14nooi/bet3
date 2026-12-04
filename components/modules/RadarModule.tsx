@@ -58,6 +58,8 @@ export function RadarModule() {
   const [alerts, setAlerts] = useState<AlertsResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+  const [updatedAt, setUpdatedAt] = useState<Date | null>(null);
   const analysedRound = useRef<number | null>(null);
 
   const analyse = useCallback(async (list: Fixture[]) => {
@@ -107,32 +109,42 @@ export function RadarModule() {
     }
   }, []);
 
-  // Matchs à venir rechargés toutes les 40 s ; un nouveau round déclenche le recalcul complet.
-  useEffect(() => {
-    let active = true;
-    const load = async () => {
+  // Recharge les matchs à venir ; un nouveau round (ou un clic sur « Actualiser ») recalcule tout.
+  const refresh = useCallback(
+    async (force: boolean) => {
+      setRefreshing(true);
       try {
         const res = await fetch("/api/fixtures", { cache: "no-store" });
         const json = await res.json();
         const list: Fixture[] = json.fixtures ?? [];
-        if (!active || !list.length) return;
+        if (!list.length) return;
         setFixtures(list);
+        setUpdatedAt(new Date());
         const round = list[0].round;
-        if (analysedRound.current !== round) {
+        if (force || analysedRound.current !== round) {
+          if (analysedRound.current !== round) {
+            // Nouveau round : on efface l'ancien calcul pour ne jamais mélanger deux rounds.
+            setMl(null);
+            setAlerts(null);
+          }
           analysedRound.current = round;
-          void analyse(list);
+          await analyse(list);
         }
       } catch {
         /* nouvel essai au prochain passage */
+      } finally {
+        setRefreshing(false);
       }
-    };
-    void load();
-    const id = setInterval(load, 40_000);
-    return () => {
-      active = false;
-      clearInterval(id);
-    };
-  }, [analyse]);
+    },
+    [analyse],
+  );
+
+  // Vérification automatique toutes les 15 s (le bouton force l'actualisation immédiate).
+  useEffect(() => {
+    void refresh(false);
+    const id = setInterval(() => void refresh(false), 15_000);
+    return () => clearInterval(id);
+  }, [refresh]);
 
   const hitsBy = new Map<string, FixtureAlertHit[]>();
   for (const h of alerts?.hits ?? []) {
@@ -156,6 +168,21 @@ export function RadarModule() {
 
   return (
     <div className="space-y-4">
+      <button
+        type="button"
+        onClick={() => void refresh(true)}
+        disabled={refreshing || busy}
+        className="flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-accent-violet to-accent-blue px-4 py-3 text-sm font-bold text-white shadow-lg shadow-accent-violet/25 transition-all hover:brightness-110 active:scale-[0.98] disabled:opacity-60"
+      >
+        <span className={refreshing || busy ? "animate-spin" : ""}>🔄</span>
+        {refreshing || busy ? "Actualisation en cours…" : "Actualiser : nouveau round et prédictions"}
+        {updatedAt && !(refreshing || busy) && (
+          <span className="text-[10px] font-medium text-white/70">
+            · mis à jour à {updatedAt.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit", second: "2-digit" })}
+          </span>
+        )}
+      </button>
+
       <div className="grid grid-cols-2 gap-3">
         <RoundCountdown target={fixtures[0]?.scheduledAt} />
         <div className="rounded-2xl border border-accent-violet/35 bg-accent-violet/10 px-4 py-3 text-center">
@@ -291,7 +318,9 @@ export function RadarModule() {
                       ))}
                     </div>
                   ) : (
-                    <p className="mt-2.5 text-[10px] text-white/30">Ce match ne suit aucun schéma repéré.</p>
+                    <p className="mt-2.5 text-[10px] text-white/30">
+                      {alerts ? "Ce match ne suit aucun schéma repéré." : "Calcul des prédictions et des schémas en cours…"}
+                    </p>
                   )}
 
                   <details className="group mt-3">

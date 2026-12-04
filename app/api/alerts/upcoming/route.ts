@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { alertsForFixtures } from "@/lib/ml/patterns";
-import { loadLatestStudy, loadPlayedMatches } from "@/lib/ml/store";
+import { loadLatestStudyCached, loadPlayedMatchesCached } from "@/lib/ml/store";
 
 export const dynamic = "force-dynamic";
 
@@ -40,9 +40,9 @@ export async function POST(req: NextRequest) {
         { status: 400 },
       );
     }
-    const latest = await loadLatestStudy();
+    const latest = await loadLatestStudyCached();
     const alerts = latest?.result.patterns?.alerts ?? [];
-    const matches = await loadPlayedMatches();
+    const matches = await loadPlayedMatchesCached();
     const hits = alertsForFixtures(matches, parsed.data.fixtures, alerts);
     return NextResponse.json({
       generatedAt: new Date().toISOString(),

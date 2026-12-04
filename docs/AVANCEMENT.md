@@ -8,6 +8,14 @@ Derniere mise a jour : 2026-12-04
 
 
 ## Faits mesures (a ne pas contredire sans nouvelle mesure)
+- **Total de buts / scores (2026-12-04, 750 matchs)** : repartition reelle des totaux :
+  0:5,1 % 1:12,1 % 2:21,6 % 3:26,3 % 4:19,6 % 5:11,7 % 6:3,6 % (jamais > 6). Hypothese
+  "une equipe qui a eu des matchs a 5-6 buts en aura d'autres" testee : gain de log
+  loss 0,0008 a 0,0036, persistance 0,30 (bruit +-0,45) -> **non exploitable**. Defaut
+  trouve : le Poisson du moteur etait mal cale (3 buts : 22,9 % predit vs 27,1 % reel ;
+  6 buts : 6,2 % vs 3,8 %). Correction : `TOTAL_BLEND = 0.5` dans `lib/engine.ts`
+  (melange avec la repartition observee, grille de scores rescalee). Walk-forward :
+  log loss du total 1,7876 -> 1,7755, total exact 24,4 % -> 27,7 %.
 - **Bouton "Predire" ameliore (2026-12-04)** : mesure walk-forward sur 430 matchs avec
   cotes (decouverte 258 / test 172) : Elo/Poisson seul = 52,3 % de precision, log loss
   1,001 ; cotes seules = 57,6 %, 0,970. Le melange optimal en decouverte est ~90 %

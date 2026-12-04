@@ -4,6 +4,8 @@
 //
 // Regle d'or : toutes les variables viennent du PASSE uniquement.
 
+import { scanPatterns, type PatternReport } from "./patterns";
+
 export interface PlayedMatch {
   t: number; // heure du round (ms)
   round: number;
@@ -42,6 +44,7 @@ export interface StudyResult {
   phases: { rounds: number; autocorrelation: number | null; noiseBound: number | null };
   topScores: { score: string; n: number }[];
   accuracyMarginPts: number; // +- 95 %
+  patterns?: PatternReport | null; // chasse aux schemas exploitables (voir patterns.ts)
   validated: boolean;
   verdict: string;
   model_coefficients: {
@@ -386,6 +389,7 @@ export function runStudy(matches: PlayedMatch[], minTrainOverride?: number): Stu
     phases: { rounds: favRates.length, autocorrelation: autocorr, noiseBound: noise },
     topScores,
     accuracyMarginPts: n ? 196 * Math.sqrt(0.25 / n) : 0,
+    patterns: scanPatterns(matches),
     validated,
     verdict,
     model_coefficients: coefficients,

@@ -250,6 +250,66 @@ export function MlModule() {
         </p>
       </Card>
 
+      {r.patterns && (
+        <Card className="border-accent-amber/30">
+          <CardTitle>🔎 Chasse aux schémas exploitables</CardTitle>
+          <p className="text-xs leading-relaxed text-white/70">
+            <span className="font-mono text-white">{r.patterns.tested}</span> hypothèses testées
+            (équipes, heures, numéro de round, séries de buts, scores, cotes). Par pur hasard,
+            environ <span className="font-mono text-white">{r.patterns.expectedFalsePositives}</span>{" "}
+            paraîtraient « gagnantes » ; il y en a{" "}
+            <span className="font-mono text-white">{r.patterns.significantRaw}</span>. Seuls les
+            schémas trouvés sur les matchs anciens <em>puis</em> reconfirmés sur les matchs récents
+            comptent :{" "}
+            <span
+              className={`font-mono font-bold ${r.patterns.confirmedCount ? "text-accent-green" : "text-white"}`}
+            >
+              {r.patterns.confirmedCount} confirmé{r.patterns.confirmedCount > 1 ? "s" : ""}
+            </span>
+            .
+          </p>
+          <div className="mt-3 space-y-1.5">
+            {r.patterns.findings.slice(0, 8).map((f) => (
+              <div
+                key={f.family + f.label}
+                className={`rounded-lg border px-3 py-2 text-[11px] ${
+                  f.confirmed
+                    ? "border-accent-green/40 bg-accent-green/[0.08]"
+                    : "border-white/[0.08] bg-white/[0.03]"
+                }`}
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <span className="text-white/85">
+                    <span className="text-white/40">{f.family} · </span>
+                    {f.label}
+                  </span>
+                  <span
+                    className={`shrink-0 rounded-full px-2 py-0.5 text-[9px] font-semibold ${
+                      f.confirmed
+                        ? "bg-accent-green/25 text-accent-green"
+                        : "bg-white/[0.08] text-white/45"
+                    }`}
+                  >
+                    {f.confirmed ? "confirmé" : "bruit probable"}
+                  </span>
+                </div>
+                <p className="mt-1 font-mono text-[10px] text-white/50">
+                  {f.n} cas · observé {f.observed.toFixed(1)}
+                  {f.unit === "%" ? "%" : ""} vs attendu {f.expected.toFixed(1)}
+                  {f.unit === "%" ? "%" : ""} · z {f.z.toFixed(1)}
+                  {f.roiPct != null ? ` · rendement ${f.roiPct.toFixed(0)}%` : ""}
+                  {" · "}p corrigé {f.pBonferroni.toFixed(2)}
+                </p>
+              </div>
+            ))}
+          </div>
+          <p className="mt-3 text-[10px] leading-relaxed text-white/40">
+            Un schéma n&apos;est fiable que si p corrigé &lt; 0,05 <em>et</em> confirmé sur de nouveaux
+            matchs. Tout le reste est du hasard : en tester beaucoup en fait toujours surgir.
+          </p>
+        </Card>
+      )}
+
       <Card>
         <CardTitle>Les cotes disent-elles vrai ?</CardTitle>
         <div className="space-y-1.5">

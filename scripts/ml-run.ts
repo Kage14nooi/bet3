@@ -15,6 +15,12 @@ async function main() {
     console.log(`modele : ${pct(result.model.accuracy)}  log loss ${result.model.logLoss.toFixed(4)}`);
   }
   console.log(`valide : ${result.validated} | ${result.verdict}`);
+  if (result.patterns) {
+    const p = result.patterns;
+    console.log(
+      `schemas : ${p.tested} hypotheses, ${p.significantRaw} significatives (hasard attendu ~${p.expectedFalsePositives}), ${p.confirmedCount} confirmees`,
+    );
+  }
 
   await saveStudy(result);
   console.log("Resultat enregistre dans ml_runs.");

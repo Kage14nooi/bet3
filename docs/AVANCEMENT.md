@@ -8,6 +8,15 @@ Derniere mise a jour : 2026-12-04
 
 
 ## Faits mesures (a ne pas contredire sans nouvelle mesure)
+- **Chasse aux schemas (`lib/ml/patterns.ts`, 2026-12-04)** : l'entrainement teste
+  ~107 hypotheses (cotes par tranche, effet de chaque equipe sur victoires et buts,
+  numero de round, heure de coup d'envoi, series apres un round riche/pauvre en
+  buts ou en favoris, frequence de chaque score vs Poisson) avec decouverte sur les
+  60 % anciens, confirmation sur les 40 % recents et correction de Bonferroni.
+  Premier passage (580 matchs) : 5 significatives (hasard attendu ~5,4), 1
+  confirmee : les matchs de Spurs ont plus de buts (3,6 vs 2,9; p corrige 0,06,
+  limite). Rien d'autre d'exploitable pour l'instant. Affiche sur `/ml`.
+  Prochaine etape : retester avec plus de matchs et avec `markets` (Over/Under).
 - **Archivage de marches supplementaires (2026-12-04)** : l'API `/matches`
   expose 33 marches par match (1X2, score exact, total de buts 0-6, multi-buts
   "total superieur a 4", +/- 0.5..3.5, G/NG, totaux par equipe, mi-temps...).

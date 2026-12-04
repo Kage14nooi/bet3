@@ -40,7 +40,7 @@ function strength(probability: number): {
   className: string;
 } {
   if (probability >= 0.6)
-    return { label: "Fort", className: "bg-accent-green/20 text-accent-green" };
+    return { label: "★ Sûr", className: "bg-accent-green/20 text-accent-green" };
   if (probability >= 0.45)
     return { label: "Moyen", className: "bg-accent-amber/15 text-accent-amber" };
   return { label: "Incertain", className: "bg-white/[0.08] text-white/55" };

@@ -8,6 +8,21 @@ Derniere mise a jour : 2026-12-04
 
 
 ## Faits mesures (a ne pas contredire sans nouvelle mesure)
+- **Marches de buts : premiere analyse (2026-12-04, 240 matchs avec marches + score)** :
+  marge du marche "Total de buts" ~12 % (vs ~6 % en 1X2) ; rendement moyen en jouant
+  toutes les selections a chaque match = -18,5 % (cout de la marge). 49 selections
+  testees, meilleur z = 1,8 (hasard attendu : ~2,5 selections avec |z| >= 2) -> **rien
+  d'exploitable**. Cible >= 5 buts : Multi-Buts "superieur a 4" reel 16,7 % vs cote
+  17,7 % (rendement -9 %, z -0,4) ; Total=5 reel 11,3 % vs 13,8 % ; Total=6 5,4 % vs
+  4,3 %. Les marches sont coherents entre eux (P(5+) 17,7 % via Multi-Buts vs 18,0 %
+  via Total de buts). Les gros scores sont donc correctement cotes. A refaire avec
+  >= 2000 matchs. Le total de buts du moteur (log loss 1,78, exact 27,7 % sur 560
+  matchs) fait mieux que le mode du marche (1,83 / 21,3 % sur 240) ; echantillons
+  differents, a comparer sur les memes matchs.
+- **Test en avant (`scripts/forward-test.ts`)** : predit les matchs a venir AVANT le
+  depart (Predire, PrediML, consensus), enregistre, puis compare aux scores reels ;
+  mode `auto <dossier> <n>` pour enchainer n rounds. Round 4 : 5/10 pour toutes les
+  methodes (picks surs 2/3, total exact 3/10, score exact 0/10).
 - **Total de buts / scores (2026-12-04, 750 matchs)** : repartition reelle des totaux :
   0:5,1 % 1:12,1 % 2:21,6 % 3:26,3 % 4:19,6 % 5:11,7 % 6:3,6 % (jamais > 6). Hypothese
   "une equipe qui a eu des matchs a 5-6 buts en aura d'autres" testee : gain de log

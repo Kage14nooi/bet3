@@ -57,7 +57,7 @@ Thumbs.db
 .yarn/install-state.gz
 
 # Optional: coverage
-coverage/.env.local
+coverage/
 
 # Donnees generees localement
 data/archive.json

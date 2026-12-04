@@ -114,7 +114,18 @@ interface Row {
   p: number[]; // proba marche normalisees
 }
 
-function buildRows(matches: PlayedMatch[]): { rounds: Row[][]; favRates: number[] } {
+interface RecentRound {
+  favHit: number;
+  draw: number;
+  goals: number;
+}
+
+function buildRows(matches: PlayedMatch[]): {
+  rounds: Row[][];
+  favRates: number[];
+  form: Record<string, number[]>;
+  recent: RecentRound[];
+} {
   const groups: PlayedMatch[][] = [];
   for (const m of [...matches].sort((a, b) => a.t - b.t || a.home.localeCompare(b.home))) {
     const last = groups.at(-1);
@@ -122,7 +133,7 @@ function buildRows(matches: PlayedMatch[]): { rounds: Row[][]; favRates: number[
     else groups.push([m]);
   }
   const form: Record<string, number[]> = {};
-  const recent: { favHit: number; draw: number; goals: number }[] = [];
+  const recent: RecentRound[] = [];
   const rounds: Row[][] = [];
   const favRates: number[] = [];
   const f5 = (n: string) => mean((form[n] ?? []).slice(-5));
@@ -162,7 +173,86 @@ function buildRows(matches: PlayedMatch[]): { rounds: Row[][]; favRates: number[
     recent.push({ favHit: fr, draw: dr / g.length, goals: goals / g.length });
     if (n) favRates.push(fr);
   }
-  return { rounds, favRates };
+  return { rounds, favRates, form, recent };
+}
+
+export interface FixtureInput {
+  matchId: number;
+  round: number;
+  scheduledAt: string;
+  home: string;
+  away: string;
+  odds: { home: number | null; draw: number | null; away: number | null };
+}
+
+export interface MlFixturePrediction {
+  matchId: number;
+  round: number;
+  scheduledAt: string;
+  home: string;
+  away: string;
+  odds: FixtureInput["odds"];
+  /** null si les cotes 1X2 sont incompletes (le modele en a besoin). */
+  mlProbabilities: { home: number; draw: number; away: number } | null;
+  marketProbabilities: { home: number; draw: number; away: number } | null;
+  pick: "home" | "draw" | "away" | null;
+  /** Les deux modeles (ML et marche) choisissent le meme resultat ? */
+  agreesWithMarket: boolean | null;
+}
+
+// Applique les coefficients APPRIS a de nouveaux matchs. Memes variables que
+// l'entrainement, calculees sur l'historique joue (le passe uniquement).
+export function predictWithCoefficients(
+  matches: PlayedMatch[],
+  fixtures: FixtureInput[],
+  coeffs: NonNullable<StudyResult["model_coefficients"]>,
+): MlFixturePrediction[] {
+  const { form, recent } = buildRows(matches);
+  const prev = recent.slice(-5);
+  const phaseFav = prev.length ? mean(prev.map((r) => r.favHit)) : 0.5;
+  const phaseDraw = prev.length ? mean(prev.map((r) => r.draw)) : 0.28;
+  const phaseGoals = prev.length ? mean(prev.map((r) => r.goals)) : 2.9;
+  const f5 = (n: string) => mean((form[n] ?? []).slice(-5));
+  const keys = ["home", "draw", "away"] as const;
+
+  return fixtures.map((f) => {
+    const base = {
+      matchId: f.matchId,
+      round: f.round,
+      scheduledAt: f.scheduledAt,
+      home: f.home,
+      away: f.away,
+      odds: f.odds,
+    };
+    const { home, draw, away } = f.odds;
+    if (!home || !draw || !away || home <= 1 || draw <= 1 || away <= 1) {
+      return { ...base, mlProbabilities: null, marketProbabilities: null, pick: null, agreesWithMarket: null };
+    }
+    const q = [1 / home, 1 / draw, 1 / away];
+    const s = q[0] + q[1] + q[2];
+    const p = q.map((v) => v / s);
+    const x = [
+      Math.log(p[0] / p[1]),
+      Math.log(p[2] / p[1]),
+      s - 1,
+      phaseFav,
+      phaseDraw,
+      phaseGoals,
+      f5(f.home),
+      f5(f.away),
+    ];
+    const z = [1, ...x.map((v, j) => (v - coeffs.mu[j]) / coeffs.sd[j])];
+    const pr = softmax(coeffs.W, z);
+    const pickIdx = pr.indexOf(Math.max(...pr));
+    const marketIdx = p.indexOf(Math.max(...p));
+    return {
+      ...base,
+      mlProbabilities: { home: pr[0], draw: pr[1], away: pr[2] },
+      marketProbabilities: { home: p[0], draw: p[1], away: p[2] },
+      pick: keys[pickIdx],
+      agreesWithMarket: pickIdx === marketIdx,
+    };
+  });
 }
 
 export function runStudy(matches: PlayedMatch[], minTrainOverride?: number): StudyResult {

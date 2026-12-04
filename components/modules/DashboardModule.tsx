@@ -1163,6 +1163,10 @@ import { Card, CardTitle } from "@/components/ui/Card";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { AnalysisCard } from "@/components/modules/AnalysisCard";
 import { Prediction1X2Card } from "@/components/modules/Prediction1X2Card";
+import {
+  PredictionMlCard,
+  type MlPredictionResult,
+} from "@/components/modules/PredictionMlCard";
 import { WalkForwardCard } from "@/components/modules/WalkForwardCard";
 import { Collapsible } from "@/components/ui/Collapsible";
 import { AIModeSelector } from "@/components/ui/AIModeSelector";
@@ -1413,6 +1417,37 @@ export function DashboardModule() {
     groq_set: false,
     gemini_set: false,
   });
+  const [mlResult, setMlResult] = useState<MlPredictionResult | null>(null);
+  const [mlLoading, setMlLoading] = useState(false);
+  const [mlError, setMlError] = useState<string | null>(null);
+
+  async function runMlPrediction() {
+    setMlLoading(true);
+    setMlError(null);
+    try {
+      const response = await fetch("/api/predict/ml", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          fixtures: upcomingFixtures.map((f) => ({
+            matchId: f.matchId,
+            round: f.round,
+            scheduledAt: f.scheduledAt,
+            home: f.home,
+            away: f.away,
+            odds: f.odds,
+          })),
+        }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error ?? "Erreur PrédiML.");
+      setMlResult(data as MlPredictionResult);
+    } catch (e) {
+      setMlError(e instanceof Error ? e.message : "Erreur PrédiML.");
+    } finally {
+      setMlLoading(false);
+    }
+  }
 
   const { runAnalysis, loading: aLoading, error: aError } = useAnalyze();
   const { runPrediction, loading: pLoading, error: pError } = usePredict();
@@ -1592,22 +1627,38 @@ export function DashboardModule() {
                 message="Il faut au moins 10 résultats historiques pour prédire."
               />
             )}
-            <Button
-              size="lg"
-              variant={canPredict ? "primary" : "ghost"}
-              onClick={runPrediction}
-              loading={pLoading}
-              disabled={!canPredict}
-            >
-              {pLoading ? "Calcul des prédictions…" : "Prédire ces matchs"}
-            </Button>
+            <div className="grid grid-cols-2 gap-2">
+              <Button
+                size="lg"
+                variant={canPredict ? "primary" : "ghost"}
+                onClick={runPrediction}
+                loading={pLoading}
+                disabled={!canPredict}
+              >
+                {pLoading ? "Calcul…" : "Prédire"}
+              </Button>
+              <Button
+                size="lg"
+                variant="ghost"
+                onClick={runMlPrediction}
+                loading={mlLoading}
+                disabled={!upcomingFixtures.length}
+              >
+                {mlLoading ? "Calcul…" : "PrédiML"}
+              </Button>
+            </div>
+            <p className="text-center text-[10px] text-white/35">
+              Prédire : Elo + Poisson + cotes · PrédiML : modèle appris sur l&apos;archive
+            </p>
             {pError && <StatusBadge status="error" message={pError} />}
+            {mlError && <StatusBadge status="error" message={mlError} />}
           </div>
         )}
       </Card>
 
-      {/* ── Résultat : prédictions (détails repliés dans chaque fiche) ── */}
+      {/* ── Résultats : un bloc par modèle, les 10 matchs du round ── */}
       {predictions1X2 && <Prediction1X2Card result={predictions1X2} />}
+      {mlResult && <PredictionMlCard result={mlResult} />}
 
       {/* ── Secondaire : repliable ── */}
       <Collapsible title="Fiabilité du modèle" summary={reliabilitySummary}>

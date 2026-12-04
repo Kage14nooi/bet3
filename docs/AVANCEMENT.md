@@ -8,6 +8,18 @@ Derniere mise a jour : 2026-12-04
 
 
 ## Faits mesures (a ne pas contredire sans nouvelle mesure)
+- **Plafond mesure sur 330 matchs avec cotes (2026-12-04)** : le jeu suit ses
+  cotes (calibration bonne : proba attendue ~ frequence reelle par tranche).
+  Plafond theorique de precision sur tous les matchs = moyenne de la proba du
+  favori = **55,7 %**; precision reelle du favori = 59,4 % (+-5 pts, compatible).
+  Donc **80 % sur tous les matchs est impossible quel que soit le volume de
+  donnees** : plus de donnees affinent l'estimation, elles ne creent pas de
+  predictibilite. En revanche, en ne jouant que les matchs ou le favori est tres
+  probable : favori >= 60 % -> 73,0 % de reussite sur 35 % des matchs; >= 70 % ->
+  75,0 % sur 16 %. Ces favoris ont des cotes ~1,3 : avec la marge (~6 %) le
+  rendement reste ~0 ou negatif. Objectif realiste : "70 % sur les picks
+  selectionnes", pas "70 % sur tous les matchs". Mesure par la requete
+  ci-dessus (script ephemere, a refaire avec plus de donnees).
 
 - Le VFL ne depasse **jamais 6 buts au total par match** (0 a 6 observes sur
   150 matchs reels). Le moteur tronque donc la grille de scores a `h + a <= 6`

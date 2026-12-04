@@ -46,6 +46,12 @@ function strength(probability: number): {
   return { label: "Incertain", className: "bg-white/[0.08] text-white/55" };
 }
 
+const OUTCOME_TONE: Record<PredictedWinner, { bg: string }> = {
+  home: { bg: "bg-accent-green" },
+  draw: { bg: "bg-accent-amber" },
+  away: { bg: "bg-accent-blue" },
+};
+
 function MatchPrediction({ prediction }: { prediction: OneXTwoPrediction }) {
   const pick = prediction.predictedWinner;
   const pickProbability = prediction.modelProbabilities[pick];
@@ -115,78 +121,162 @@ function MatchPrediction({ prediction }: { prediction: OneXTwoPrediction }) {
           Détails du calcul
         </summary>
 
-        <div className="mt-3 grid grid-cols-3 divide-x divide-white/[0.08] rounded-md bg-white/[0.025]">
-          {outcomes.map(({ key, label }) => (
-            <div key={key} className="min-w-0 px-2 py-2.5 text-center">
-              <p className="text-[10px] font-bold text-white/55">{label}</p>
-              <p className="mt-1 font-mono text-sm font-semibold tabular-nums text-white">
-                {prediction.odds[key]?.toFixed(2) ?? "--"}
-              </p>
-              <p className="mt-1 text-[9px] text-white/35">
-                Marché {percentage(prediction.marketProbabilities?.[key])}
-              </p>
-              <p className="text-[9px] text-accent-green">
-                Modèle {percentage(prediction.modelProbabilities[key])}
-              </p>
-              <p className="font-mono text-[10px] text-white/45">
-                {signedPoints(prediction.edgePercentagePoints?.[key])}
-              </p>
-              <p className="mt-0.5 text-[8px] text-white/25">
-                EV brut {signedPercent(prediction.theoreticalReturnPercentage?.[key])}
-              </p>
+        <div className="animate-fade-up mt-3 space-y-3 rounded-xl border border-white/[0.08] bg-black/20 p-3">
+          {/* Probabilités : barre claire = marché, barre colorée = estimation retenue */}
+          <div className="space-y-2.5">
+            <p className="text-[10px] font-semibold uppercase tracking-wider text-white/45">
+              Probabilités
+            </p>
+            {outcomes.map(({ key, label }) => {
+              const model = prediction.modelProbabilities[key];
+              const market = prediction.marketProbabilities?.[key];
+              const edge = prediction.edgePercentagePoints?.[key];
+              const tone = OUTCOME_TONE[key];
+              return (
+                <div key={key}>
+                  <div className="mb-1 flex items-center gap-2 text-[11px]">
+                    <span
+                      className={`flex h-5 w-5 items-center justify-center rounded-md text-[10px] font-bold text-bg ${tone.bg}`}
+                    >
+                      {label}
+                    </span>
+                    <span className="font-mono font-semibold text-white">
+                      {percentage(model)}
+                    </span>
+                    <span className="text-white/35">
+                      cote{" "}
+                      <span className="font-mono text-white/70">
+                        {prediction.odds[key]?.toFixed(2) ?? "--"}
+                      </span>
+                    </span>
+                    {edge != null && Math.abs(edge) >= 1 && (
+                      <span
+                        className={`ml-auto rounded-full px-1.5 py-0.5 font-mono text-[9px] ${
+                          edge > 0
+                            ? "bg-accent-green/15 text-accent-green"
+                            : "bg-accent-pink/15 text-accent-pink"
+                        }`}
+                      >
+                        {signedPoints(edge)} vs marché
+                      </span>
+                    )}
+                  </div>
+                  <div className="relative h-2 overflow-hidden rounded-full bg-white/[0.07]">
+                    {market != null && (
+                      <div
+                        className="absolute inset-y-0 left-0 rounded-full bg-white/25"
+                        style={{ width: `${Math.min(100, market * 100)}%` }}
+                      />
+                    )}
+                    <div
+                      className={`absolute inset-y-0 left-0 rounded-full opacity-80 ${tone.bg}`}
+                      style={{ width: `${Math.min(100, model * 100)}%`, height: "50%", top: "25%" }}
+                    />
+                  </div>
+                </div>
+              );
+            })}
+            <p className="text-[9px] text-white/30">
+              <span className="mr-1 inline-block h-1.5 w-3 rounded-full bg-white/25 align-middle" />
+              marché
+              <span className="mx-1.5 text-white/20">·</span>
+              <span className="mr-1 inline-block h-1.5 w-3 rounded-full bg-accent-green align-middle" />
+              estimation retenue
+            </p>
+          </div>
+
+          {/* Buts attendus */}
+          <div>
+            <p className="mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-white/45">
+              Buts attendus
+            </p>
+            <div className="flex items-center gap-2 text-[11px]">
+              <span className="w-12 truncate text-right text-white/50">{prediction.home}</span>
+              <span className="font-mono font-semibold text-accent-green">
+                {prediction.expectedGoalsHome.toFixed(1)}
+              </span>
+              <div className="flex h-2 flex-1 overflow-hidden rounded-full bg-white/[0.07]">
+                <div
+                  className="bg-accent-green/80"
+                  style={{
+                    width: `${(prediction.expectedGoalsHome / (prediction.expectedGoalsHome + prediction.expectedGoalsAway)) * 100}%`,
+                  }}
+                />
+                <div className="flex-1 bg-accent-blue/80" />
+              </div>
+              <span className="font-mono font-semibold text-accent-blue">
+                {prediction.expectedGoalsAway.toFixed(1)}
+              </span>
+              <span className="w-12 truncate text-white/50">{prediction.away}</span>
             </div>
-          ))}
-        </div>
+          </div>
 
-        <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1 text-[10px] text-white/45">
-          <p>
-            Buts attendus:{" "}
-            <span className="font-mono text-white/75">
-              {prediction.expectedGoalsHome.toFixed(2)}–
-              {prediction.expectedGoalsAway.toFixed(2)}
-            </span>
-          </p>
-          <p>
-            Elo:{" "}
-            <span className="font-mono text-white/75">
-              {prediction.homeElo}–{prediction.awayElo}
-            </span>
-          </p>
-          <p>
-            Forme {prediction.home}:{" "}
-            <span className="font-mono text-white/75">
-              {prediction.homeForm.results || "--"}
-            </span>
-          </p>
-          <p>
-            Forme {prediction.away}:{" "}
-            <span className="font-mono text-white/75">
-              {prediction.awayForm.results || "--"}
-            </span>
-          </p>
-          <p>
-            Marge des cotes:{" "}
-            <span className="font-mono text-white/75">
-              {prediction.marketOverroundPercentage == null
-                ? "--"
-                : `${prediction.marketOverroundPercentage.toFixed(1)}%`}
-            </span>
-          </p>
-          <p>
-            Matchs analysés:{" "}
-            <span className="font-mono text-white/75">
-              {prediction.homeAtHomeMatches}/{prediction.awayAwayMatches}
-            </span>
-          </p>
-        </div>
-
-        {prediction.dataWarnings.length > 0 && (
-          <ul className="mt-2 space-y-1 text-[9px] text-amber-200/60">
-            {prediction.dataWarnings.map((warning) => (
-              <li key={warning}>{warning}</li>
+          {/* Forme sur les 5 derniers matchs */}
+          <div className="grid grid-cols-2 gap-3">
+            {[
+              { name: prediction.home, form: prediction.homeForm.results },
+              { name: prediction.away, form: prediction.awayForm.results },
+            ].map((t) => (
+              <div key={t.name}>
+                <p className="mb-1 truncate text-[10px] text-white/45">Forme · {t.name}</p>
+                <div className="flex gap-1">
+                  {t.form ? (
+                    t.form.split("").map((c, i) => (
+                      <span
+                        key={i}
+                        className={`flex h-5 w-5 items-center justify-center rounded-md text-[10px] font-bold ${
+                          c === "W"
+                            ? "bg-accent-green/25 text-accent-green"
+                            : c === "D"
+                              ? "bg-accent-amber/25 text-accent-amber"
+                              : "bg-accent-pink/25 text-accent-pink"
+                        }`}
+                      >
+                        {c === "W" ? "V" : c === "L" ? "D" : "N"}
+                      </span>
+                    ))
+                  ) : (
+                    <span className="text-[10px] text-white/30">--</span>
+                  )}
+                </div>
+              </div>
             ))}
-          </ul>
-        )}
+          </div>
+
+          {/* Repères */}
+          <div className="grid grid-cols-3 gap-2 text-center">
+            {[
+              { label: "Elo", value: `${prediction.homeElo} – ${prediction.awayElo}` },
+              {
+                label: "Marge cotes",
+                value:
+                  prediction.marketOverroundPercentage == null
+                    ? "--"
+                    : `${prediction.marketOverroundPercentage.toFixed(1)}%`,
+              },
+              {
+                label: "Matchs analysés",
+                value: `${prediction.homeAtHomeMatches} / ${prediction.awayAwayMatches}`,
+              },
+            ].map((s) => (
+              <div key={s.label} className="rounded-lg bg-white/[0.05] px-2 py-1.5">
+                <p className="font-mono text-[11px] font-semibold text-white">{s.value}</p>
+                <p className="text-[9px] uppercase tracking-wide text-white/40">{s.label}</p>
+              </div>
+            ))}
+          </div>
+
+          {prediction.dataWarnings.length > 0 && (
+            <ul className="space-y-1 border-t border-white/[0.06] pt-2 text-[9px] leading-relaxed text-white/35">
+              {prediction.dataWarnings.map((warning) => (
+                <li key={warning} className="flex gap-1.5">
+                  <span className="text-accent-amber/70">ⓘ</span>
+                  <span>{warning}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
       </details>
     </article>
   );

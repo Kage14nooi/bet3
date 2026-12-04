@@ -1,0 +1,232 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { Card, CardTitle } from "@/components/ui/Card";
+import type { StudyResult } from "@/lib/ml/core";
+
+interface ApiResponse {
+  configured: boolean;
+  error?: string;
+  latest?: { generatedAt: string; result: StudyResult } | null;
+  history?: {
+    generatedAt: string;
+    matches: number;
+    marketLogLoss: number | null;
+    modelLogLoss: number | null;
+  }[];
+}
+
+const TARGET_PCT = 70;
+const pct = (v: number | null | undefined, d = 1) =>
+  v == null || !Number.isFinite(v) ? "--" : `${(v * 100).toFixed(d)}%`;
+const num = (v: number | null | undefined, d = 3) =>
+  v == null || !Number.isFinite(v) ? "--" : v.toFixed(d);
+
+function Stat({ label, value, hint }: { label: string; value: string; hint?: string }) {
+  return (
+    <div className="rounded-md bg-white/[0.03] px-3 py-2.5">
+      <p className="text-[10px] uppercase tracking-wide text-white/40">{label}</p>
+      <p className="mt-1 font-mono text-lg font-semibold tabular-nums text-white">{value}</p>
+      {hint && <p className="mt-0.5 text-[10px] text-white/35">{hint}</p>}
+    </div>
+  );
+}
+
+export function MlModule() {
+  const [data, setData] = useState<ApiResponse | null>(null);
+  const [failed, setFailed] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    const load = () =>
+      fetch("/api/ml", { cache: "no-store" })
+        .then((r) => r.json())
+        .then((j: ApiResponse) => active && setData(j))
+        .catch((e) => active && setFailed(String(e)));
+    load();
+    const id = setInterval(load, 60_000);
+    return () => {
+      active = false;
+      clearInterval(id);
+    };
+  }, []);
+
+  if (failed) return <Card>Erreur de chargement : {failed}</Card>;
+  if (!data) return <Card>Chargement…</Card>;
+  if (!data.configured)
+    return (
+      <Card>
+        <CardTitle>Base non connectée</CardTitle>
+        <p className="text-sm text-white/60">
+          Ajoutez la variable <span className="font-mono">DATABASE_URL</span> dans les
+          réglages Vercel (Settings → Environment Variables), puis redéployez.
+        </p>
+      </Card>
+    );
+  if (data.error) return <Card>Erreur : {data.error}</Card>;
+  if (!data.latest)
+    return (
+      <Card>
+        <CardTitle>Pas encore d&apos;apprentissage</CardTitle>
+        <p className="text-sm text-white/60">
+          Le premier entraînement automatique n&apos;a pas encore eu lieu (toutes les 3 heures
+          via GitHub Actions).
+        </p>
+      </Card>
+    );
+
+  const r = data.latest.result;
+  const best = Math.max(r.model.accuracy, r.market.accuracy) * 100;
+  const betterThanMarket = r.model.logLoss < r.market.logLoss;
+
+  return (
+    <div className="space-y-4">
+      <Card accent={r.validated}>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <CardTitle className="mb-0">Verdict</CardTitle>
+          <span
+            className={`rounded-full px-2.5 py-1 text-[10px] font-semibold ${
+              r.validated
+                ? "bg-emerald-300/15 text-emerald-200"
+                : "bg-amber-300/10 text-amber-200"
+            }`}
+          >
+            {r.validated ? "Modèle validé" : "Non validé"}
+          </span>
+        </div>
+        <p className="mt-3 text-sm leading-relaxed text-white/75">{r.verdict}</p>
+        <p className="mt-2 text-[10px] text-white/35">
+          Dernier apprentissage : {new Date(data.latest.generatedAt).toLocaleString("fr-FR")} ·
+          automatique, toutes les 3 h · données : Neon
+        </p>
+      </Card>
+
+      <Card>
+        <CardTitle>Objectif {TARGET_PCT} %</CardTitle>
+        <div className="h-3 w-full overflow-hidden rounded-full bg-white/[0.06]">
+          <div
+            className="h-full bg-emerald-400/70"
+            style={{ width: `${Math.min(100, (best / TARGET_PCT) * 100)}%` }}
+          />
+        </div>
+        <p className="mt-2 text-xs text-white/60">
+          Meilleure précision 1X2 mesurée hors échantillon :{" "}
+          <span className="font-mono text-white">{best.toFixed(1)}%</span> sur {r.nTest} matchs
+          (±{r.accuracyMarginPts.toFixed(1)} pts). Le modèle ne se règle pas pour atteindre
+          l&apos;objectif : il est mesuré sur des matchs qu&apos;il n&apos;a jamais vus.
+        </p>
+      </Card>
+
+      <Card>
+        <CardTitle>Modèle contre marché (cotes)</CardTitle>
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          <Stat label="Précision marché" value={pct(r.market.accuracy)} hint="favori des cotes" />
+          <Stat label="Précision modèle" value={pct(r.model.accuracy)} />
+          <Stat
+            label="Log loss marché"
+            value={num(r.market.logLoss)}
+            hint={`hasard = ${num(r.randomLogLoss)}`}
+          />
+          <Stat
+            label="Log loss modèle"
+            value={num(r.model.logLoss)}
+            hint={betterThanMarket ? "meilleur que le marché" : "moins bon que le marché"}
+          />
+        </div>
+        <p className="mt-2 text-[10px] text-white/35">
+          Log loss : plus bas = meilleur. Le modèle n&apos;a de valeur que s&apos;il passe
+          clairement sous le marché.
+        </p>
+      </Card>
+
+      <Card>
+        <CardTitle>Rentabilité après marge</CardTitle>
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          <Stat
+            label="Toujours le favori"
+            value={`${r.favoriteRoiPct.toFixed(1)}%`}
+            hint="coût de la marge du bookmaker"
+          />
+          <Stat label="Paris « value »" value={String(r.valueBets.n)} hint={`p×cote ≥ ${r.valueBets.edge}`} />
+          <Stat
+            label="Réussite value"
+            value={r.valueBets.hitRatePct == null ? "--" : `${r.valueBets.hitRatePct.toFixed(1)}%`}
+          />
+          <Stat
+            label="Rendement value"
+            value={r.valueBets.roiPct == null ? "--" : `${r.valueBets.roiPct.toFixed(1)}%`}
+          />
+        </div>
+      </Card>
+
+      <Card>
+        <CardTitle>5 buts ou plus</CardTitle>
+        <div className="grid grid-cols-3 gap-2">
+          <Stat label="Fréquence réelle" value={`${r.over5.baseRatePct.toFixed(1)}%`} />
+          <Stat label="Log loss modèle" value={num(r.over5.modelLogLoss)} />
+          <Stat label="Log loss taux de base" value={num(r.over5.baseLogLoss)} hint="modèle utile si plus bas" />
+        </div>
+      </Card>
+
+      <Card>
+        <CardTitle>Phases du jeu</CardTitle>
+        <p className="text-sm text-white/70">
+          Autocorrélation entre rounds consécutifs :{" "}
+          <span className="font-mono text-white">{num(r.phases.autocorrelation)}</span>{" "}
+          <span className="text-white/40">
+            (bruit attendu ±{num(r.phases.noiseBound, 2)}, {r.phases.rounds} rounds)
+          </span>
+        </p>
+        <p className="mt-1 text-[10px] text-white/35">
+          Au-delà du bruit, il y aurait des « phases » exploitables ; en dessous, c&apos;est du hasard.
+        </p>
+      </Card>
+
+      <Card>
+        <CardTitle>Les cotes disent-elles vrai ?</CardTitle>
+        <div className="space-y-1.5">
+          {r.calibration.map((c) => (
+            <div key={c.range} className="grid grid-cols-[64px_1fr_auto] items-center gap-2 text-[11px]">
+              <span className="font-mono text-white/50">{c.range}</span>
+              <span className="text-white/70">
+                attendu {c.expectedPct.toFixed(1)}% · réel{" "}
+                <span className="text-white">{c.actualPct.toFixed(1)}%</span>
+              </span>
+              <span className="font-mono text-white/35">{c.n}</span>
+            </div>
+          ))}
+        </div>
+      </Card>
+
+      <Card>
+        <CardTitle>Données & scores</CardTitle>
+        <p className="text-xs text-white/60">
+          {r.matchesPlayed} matchs joués · {r.matchesWithOdds} avec cotes avant match ·{" "}
+          {r.nTest} utilisés en test.
+        </p>
+        <p className="mt-2 text-xs text-white/60">
+          Scores les plus fréquents :{" "}
+          {r.topScores.map((s) => `${s.score} (${s.n})`).join(" · ")}
+        </p>
+      </Card>
+
+      {data.history && data.history.length > 1 && (
+        <Card>
+          <CardTitle>Historique des apprentissages</CardTitle>
+          <div className="space-y-1 text-[11px]">
+            {[...data.history].reverse().slice(0, 10).map((h) => (
+              <div key={h.generatedAt} className="grid grid-cols-[1fr_auto_auto] gap-3 text-white/60">
+                <span>{new Date(h.generatedAt).toLocaleString("fr-FR")}</span>
+                <span className="font-mono">{h.matches} matchs</span>
+                <span className="font-mono">
+                  {num(h.modelLogLoss, 3)} / {num(h.marketLogLoss, 3)}
+                </span>
+              </div>
+            ))}
+          </div>
+          <p className="mt-2 text-[10px] text-white/35">log loss modèle / marché</p>
+        </Card>
+      )}
+    </div>
+  );
+}

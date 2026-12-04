@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { DashboardModule } from "@/components/modules/DashboardModule";
 
 export default function DashboardPage() {
@@ -12,9 +13,17 @@ export default function DashboardPage() {
             PRÉDICTIONS
           </h1>
         </div>
-        <div className="inline-flex items-center gap-2 rounded-full border border-emerald-300/15 bg-emerald-300/[0.06] px-3 py-1.5 text-[10px] font-medium uppercase tracking-wide text-emerald-200/80">
-          <span className="h-1.5 w-1.5 rounded-full bg-emerald-300" />
-          Données synchronisées automatiquement
+        <div className="flex flex-wrap items-center gap-2">
+          <Link
+            href="/ml"
+            className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.05] px-3 py-1.5 text-[10px] font-medium uppercase tracking-wide text-white/80 hover:bg-white/10"
+          >
+            🧠 Machine learning
+          </Link>
+          <div className="inline-flex items-center gap-2 rounded-full border border-emerald-300/15 bg-emerald-300/[0.06] px-3 py-1.5 text-[10px] font-medium uppercase tracking-wide text-emerald-200/80">
+            <span className="h-1.5 w-1.5 rounded-full bg-emerald-300" />
+            Données synchronisées automatiquement
+          </div>
         </div>
       </header>
       <DashboardModule />

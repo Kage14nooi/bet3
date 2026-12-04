@@ -34,7 +34,7 @@ Derniere mise a jour : 2026-12-04
   5-6 buts et n'a aucune valeur de pari (cotes minuscules).
 - Hypotheses de l'utilisateur **non verifiees** : le jeu suit ses cotes, produit
   des schemas de score (ex. 1-0) et des "phases" ou le bookmaker reprend sa
-  marge. Le test est prevu dans `ml-train.mjs` (variables de phase) et
+  marge. Le test est fait dans `lib/ml/core.ts` (variables de phase) et
   `scripts/analyze-archive.ts` (autocorrelation entre rounds, calibration par
   tranche de cote).
 
@@ -54,13 +54,30 @@ Derniere mise a jour : 2026-12-04
   `npm run collect:loop --prefix scripts/collector`. Les passes sont
   idempotentes (doublons ignores).
 - Bug corrige dans le collecteur : purge `::date - ${keepDays}::int`.
-- `scripts/collector/ml-train.mjs` : etude ML walk-forward lisant Neon.
-  Regression logistique multinomiale (L2) sur : log-ratios des probabilites du
-  marche, marge, derive de cote ouverture->derniere, taux de favoris/nuls/buts
-  des 5 derniers rounds ("phases"), forme des equipes. Compare toujours au
-  marche (log loss), simule des paris "value" (`p*cote >= 1.08`) et refuse de
-  conclure sous ~500 matchs. Lancer depuis `scripts/collector` :
-  `node --env-file=../../.env.local ml-train.mjs`.
+- **Apprentissage automatique (remplace l'ancien `ml-train.mjs`, supprime)** :
+  - `lib/ml/core.ts` : etude walk-forward pure. Regression logistique
+    multinomiale (L2) sur : log-ratios des probabilites du marche, marge,
+    taux de favoris/nuls/buts des 5 derniers rounds ("phases"), forme des
+    equipes. (La derive de cote est retiree : les cotes ne bougent pas avant
+    le match, verifie dans Neon.) Compare toujours au marche (log loss), simule
+    des paris "value" (`p*cote >= 1.08`) et passe en "test de fumee" sous 500
+    matchs avec cotes.
+  - `lib/ml/store.ts` : lecture de `vfl_matches`, ecriture/lecture de la table
+    `ml_runs` (JSONB, 200 derniers resultats gardes).
+  - `scripts/ml-run.ts` : entraine, evalue, enregistre. Lance par
+    `.github/workflows/train-ml.yml` toutes les 3 h, sans intervention.
+    Manuel : `npx tsx --env-file=.env.local scripts/ml-run.ts`.
+  - `app/api/ml/route.ts` + page `/ml` (`components/modules/MlModule.tsx`) :
+    affichent verdict, precision et log loss modele/marche, rentabilite apres
+    marge, >=5 buts, phases, calibration des cotes, historique. Lien depuis le
+    dashboard. Necessite `DATABASE_URL` dans les variables d'environnement
+    Vercel (lecture seule recommandee).
+  - Validation : `validated = true` seulement si >= 500 matchs testes, gain de
+    log loss >= 0.01 sur le marche, >= 200 paris value et rendement > 0.
+    **Le modele ne "se regle" jamais pour atteindre 70 %** : cela le
+    surajusterait. Les coefficients appris sont stockes dans `ml_runs`
+    (`model_coefficients`) mais **ne sont pas encore branches** sur
+    `/api/predict/1x2` : a faire seulement apres une validation reelle.
 - `scripts/logger.ts` : ancien archiveur JSON local (`data/archive.json`,
   ignore par git), remplace par Neon; `scripts/analyze-archive.ts` lit ce JSON.
 - Git : depot `https://github.com/Kage14nooi/bet3` (identite locale
@@ -91,7 +108,7 @@ statut "saison complete" (a corriger avant d'utiliser ce statut).
    5-6 h de collecte continue; viser plusieurs jours). Verifier qu'il n'y a pas
    de trous de rounds (comparer `round_number` consecutifs dans Neon) et que le
    run GitHub se relance bien apres ~5 h 50.
-2. Relancer `ml-train.mjs`. Le modele n'a de valeur que si son log loss est
+2. Consulter la page `/ml` (ou relancer `scripts/ml-run.ts`). Le modele n'a de valeur que si son log loss est
    **clairement** sous celui du marche ET si le ROI des paris value est positif
    sur plusieurs centaines de paris, sur des donnees jamais vues a
    l'entrainement. Ne pas regler les seuils sur la periode de test.

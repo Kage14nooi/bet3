@@ -1,0 +1,36 @@
+name: Train ML (apprentissage automatique)
+
+# Reentraine le modele toutes les 3 heures sur l'archive Neon, evalue en
+# walk-forward (donnees jamais vues) et enregistre le resultat dans ml_runs.
+# L'application (page /ml) lit ce resultat. Aucune intervention manuelle.
+on:
+  schedule:
+    - cron: "17 */3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: train-ml
+  cancel-in-progress: false
+
+jobs:
+  train:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Train, evaluate, save to Neon
+        run: npx tsx scripts/ml-run.ts
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}

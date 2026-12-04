@@ -8,6 +8,7 @@ const tabs = [
   { href: "/upload-results",  label: "Résultats", icon: "📊" },
   { href: "/upload-fixtures", label: "Fixtures",  icon: "🗓️" },
   { href: "/dashboard",       label: "Dashboard", icon: "🔮" },
+  { href: "/ml",              label: "ML",        icon: "🧠" },
 ];
 
 export function BottomNav() {

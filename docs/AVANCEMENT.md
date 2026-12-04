@@ -8,6 +8,10 @@ Derniere mise a jour : 2026-12-04
 
 
 ## Faits mesures (a ne pas contredire sans nouvelle mesure)
+- **Page `/aide` (2026-12-04)** : explications en langage simple de Predire, PrediML, picks surs / pick du round,
+  tableau des zones d'ecart de cotes (alimente par `drawLead.zones`, noms simples : "Equipes pareilles" ...
+  "Tres gros favori"), schemas / alertes, chaque page et chaque carte de `/ml`, "Peut-on gagner ?" et lexique.
+  Onglet "Aide" (icone ❓) en 5e position du menu du bas (mobile : libelle de l'onglet actif seulement).
 - **Zones d'ecart de cotes (`DrawLead.zones`, `components/modules/MatchSchemas.tsx`, 2026-12-04)** : profil de
   chaque zone d'ecart |p1 - p2| (1 850 matchs) : 0-3 pts : favori 24 % (annonce 37 %), nul 38 % (27 %), +-1 but
   76 % ; 3-6 : favori 39 %, nul 32 % (26 %), +-1 but 66 % ; 6-10 : 46 % / 26 % / 72 % ; 10-15 : favori 52 % (43 %),

@@ -34,6 +34,13 @@ const tabs = [
     icon: "🧠",
     active: "bg-accent-violet/25 text-accent-violet",
   },
+  {
+    href: "/aide",
+    label: "Aide",
+    short: "Aide",
+    icon: "❓",
+    active: "bg-accent-pink/20 text-accent-pink",
+  },
 ];
 
 type Dot = "opportunity" | "watch" | null;

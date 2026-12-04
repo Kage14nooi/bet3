@@ -8,6 +8,31 @@ Derniere mise a jour : 2026-12-04
 
 
 ## Faits mesures (a ne pas contredire sans nouvelle mesure)
+- **Page `/radar` (nouvelle, 2026-12-04)** : PrediML + cas de figure, match par match, sur le round a
+  venir ; se recalcule seule a chaque nouveau round. `app/api/alerts/upcoming` applique les alertes de
+  l'etude aux matchs a venir (`alertsForFixtures` dans `lib/ml/patterns.ts`, memes regles que l'etude,
+  resultats inconnus jamais utilises) ; les alertes generales (ex. score 1-0 plus ou moins frequent que
+  prevu) qui s'appliquent a presque tous les matchs ne sont pas attachees aux matchs. Aucune page
+  existante modifiee, sauf un bouton "Predictions ML du round" dans l en-tete de `/ml` (acces aussi par `/radar`).
+- **Test en avant sur une saison complete (saison 179005, rounds 2 a 37, 360 matchs, predictions
+  faites 38 s avant a 45 s apres l'heure annoncee, 2026-12-04)** : Predire 204/360 (57 %), PrediML
+  205/360, favori 205/360, consensus 209/360 (58 %) ; picks surs (>= 60 %) 93/138 (67 %) ; total de
+  buts exact 79/360 (22 %) ; score exact 33/360 (9 %). Le round 38 n'est jamais publie par l'API.
+- **Detecteur elargi (193 hypotheses, 1 480 matchs, `lib/ml/patterns.ts`)** : recidive (apres un match a
+  >= 5 buts, le suivant en refait 16,4 % vs 16,1 % de base : aucun effet), series V/N/D, classement
+  (haut contre bas du tableau, leader, dernier, ecart de places), surprises (favori battu, montee ou
+  chute brutale de places), jeu egal, rebond apres nul / defaite. Decouverte/confirmation coupees par
+  hypothese (sur les cas concernes). Resultat : 13 significatives (hasard ~9,7), 3 confirmees (Everton
+  moins de buts, scores 3-0 / 2-0 vs Poisson). Rien d'exploitable confirme.
+- **A surveiller : "jeu egal -> nul"** : quand les cotes 1 et 2 different de moins de 6 pts, le nul sort
+  35,7 % vs 26,5 % attendu (n=115, z 2,2, rendement du nul +28 %, 3 saisons sur 4 dans le meme sens,
+  41 % si ecart < 3 pts). Non confirme (decouverte z 1,0) et non corrige (193 tests) : a re-tester avec
+  plus de matchs.
+- **Alertes (`PatternReport.alerts`)** : trois niveaux — opportunite (confirmee + rendement positif),
+  constat solide (confirme, non pariable), a surveiller. Affichees sur `/ml` (carte "Alertes &
+  opportunites"), pastilles sur la carte ML du dashboard et point sur l'onglet ML du menu du bas.
+- **Classement (`lib/ml/standings.ts`)** reconstitue par saison (3 pts / 1 / 0, difference de buts),
+  avec forme et evolution sur 5 rounds ; affiche sur `/ml` avec les equipes aux matchs a >= 5 buts.
 - **Suivi reel hors echantillon (`lib/ml/track.ts`, 2026-12-04, 1 040 matchs / 104 rounds)** :
   reconstitue chaque round avec Predire (90 % cotes d'ouverture archivees + 10 %
   Elo/Poisson, matchs precedents seulement). Predire 57,7 % (cotes seules 57,4 %) ; picks surs

@@ -8,6 +8,7 @@
 // nettement positif = trait durable. Puis on liste les equipes "chaudes" de la saison
 // en cours : valables jusqu'a la fin de la saison, a re-mesurer a la suivante.
 import type { PlayedMatch } from "./core";
+import { buildStandings, type StandingRow } from "./standings";
 
 export interface HotTeam {
   team: string;
@@ -30,6 +31,10 @@ export interface SeasonReport {
   noiseBound: number; // |corr| sous ce seuil = indiscernable du hasard
   activeSeason: string | null;
   hotTeams: HotTeam[];
+  /** Equipes dont les matchs font le plus souvent 5 buts ou plus dans la saison en cours. */
+  highScoring: { team: string; n: number; high: number; ratePct: number; leagueRatePct: number }[];
+  /** Classement de la saison en cours (3 pts victoire, 1 nul), avec forme et evolution. */
+  standings: StandingRow[];
   interpretation: string;
 }
 
@@ -37,6 +42,7 @@ const METRICS = [
   { key: "results", label: "Résultats vs cotes" },
   { key: "scored", label: "Buts marqués" },
   { key: "conceded", label: "Buts encaissés" },
+  { key: "high", label: "Matchs à 5 buts ou plus" },
 ] as const;
 type MetricKey = (typeof METRICS)[number]["key"];
 
@@ -63,12 +69,13 @@ interface Obs {
   results: number | null; // pts reels - pts attendus (cotes), null si pas de cotes
   scored: number;
   conceded: number;
+  high: number; // 1 si le match a fait 5 buts ou plus au total
 }
 
 function observations(matches: PlayedMatch[]) {
   // saison -> equipe -> observations
   const bySeason = new Map<string, Map<string, Obs[]>>();
-  const leagueMean = new Map<string, { scored: number[]; }>();
+  const leagueMean = new Map<string, { scored: number[]; high: number[] }>();
   for (const m of matches) {
     const season = m.season ?? "s0";
     const teams = bySeason.get(season) ?? new Map<string, Obs[]>();
@@ -87,15 +94,18 @@ function observations(matches: PlayedMatch[]) {
       results: ph === null ? null : ptsHome - (3 * ph + pd),
       scored: m.hg,
       conceded: m.ag,
+      high: m.hg + m.ag >= 5 ? 1 : 0,
     });
     (teams.get(m.away) ?? teams.set(m.away, []).get(m.away)!).push({
       round: m.round,
       results: pa === null ? null : ptsAway - (3 * pa + pd),
       scored: m.ag,
       conceded: m.hg,
+      high: m.hg + m.ag >= 5 ? 1 : 0,
     });
-    const lm = leagueMean.get(season) ?? { scored: [] };
+    const lm = leagueMean.get(season) ?? { scored: [], high: [] };
     lm.scored.push(m.hg, m.ag);
+    lm.high.push(m.hg + m.ag >= 5 ? 1 : 0);
     leagueMean.set(season, lm);
   }
   return { bySeason, leagueMean };
@@ -108,6 +118,11 @@ function metricValues(obs: Obs[], key: MetricKey): number[] {
 export function analyzeSeasons(matches: PlayedMatch[]): SeasonReport | null {
   if (matches.length < 100) return null;
   const { bySeason, leagueMean } = observations(matches);
+  // Moyenne de la ligue pour une mesure (les ecarts d equipe sont calcules par rapport a elle).
+  const lgOf = (season: string, key: MetricKey): number => {
+    const lm = leagueMean.get(season)!;
+    return key === "results" ? 0 : key === "high" ? mean(lm.high) : mean(lm.scored);
+  };
 
   const ordered = [...bySeason.keys()].sort((a, b) => {
     const ta = Math.min(...matches.filter((m) => (m.season ?? "s0") === a).map((m) => m.t));
@@ -127,12 +142,11 @@ export function analyzeSeasons(matches: PlayedMatch[]): SeasonReport | null {
       const teams = bySeason.get(s.id)!;
       const rounds = [...new Set([...teams.values()].flatMap((o) => o.map((x) => x.round)))].sort((a, b) => a - b);
       const mid = rounds[Math.floor(rounds.length / 2)];
-      const lg = mean(leagueMean.get(s.id)!.scored);
       for (const obs of teams.values()) {
         const first = metricValues(obs.filter((o) => o.round <= mid), key);
         const second = metricValues(obs.filter((o) => o.round > mid), key);
         if (first.length < 6 || second.length < 6) continue;
-        const adj = key === "results" ? 0 : lg;
+        const adj = lgOf(s.id, key);
         xs.push(mean(first) - adj);
         ys.push(mean(second) - adj);
       }
@@ -147,14 +161,13 @@ export function analyzeSeasons(matches: PlayedMatch[]): SeasonReport | null {
       const a = seasons[i], b = seasons[i + 1];
       if (a.rounds < 15 || b.rounds < 15) continue;
       const ta = bySeason.get(a.id)!, tb = bySeason.get(b.id)!;
-      const la = mean(leagueMean.get(a.id)!.scored), lb = mean(leagueMean.get(b.id)!.scored);
       for (const [team, obsA] of ta) {
         const obsB = tb.get(team);
         if (!obsB) continue;
         const va = metricValues(obsA, key), vb = metricValues(obsB, key);
         if (va.length < 10 || vb.length < 10) continue;
-        xs.push(mean(va) - (key === "results" ? 0 : la));
-        ys.push(mean(vb) - (key === "results" ? 0 : lb));
+        xs.push(mean(va) - lgOf(a.id, key));
+        ys.push(mean(vb) - lgOf(b.id, key));
       }
     }
     return { metric: label, corr: pearson(xs, ys), n: xs.length };
@@ -164,12 +177,11 @@ export function analyzeSeasons(matches: PlayedMatch[]): SeasonReport | null {
   const active = ordered.at(-1) ?? null;
   const hotTeams: HotTeam[] = [];
   if (active) {
-    const lg = mean(leagueMean.get(active)!.scored);
     for (const [team, obs] of bySeason.get(active)!) {
       for (const { key, label } of METRICS) {
         const v = metricValues(obs, key);
         if (v.length < 12) continue;
-        const dev = key === "results" ? mean(v) : mean(v) - lg;
+        const dev = mean(v) - lgOf(active, key);
         const s = sd(v);
         if (s <= 0) continue;
         const z = dev / (s / Math.sqrt(v.length));
@@ -177,6 +189,18 @@ export function analyzeSeasons(matches: PlayedMatch[]): SeasonReport | null {
       }
     }
     hotTeams.sort((a, b) => Math.abs(b.z) - Math.abs(a.z));
+  }
+
+  const highScoring: SeasonReport["highScoring"] = [];
+  if (active) {
+    const leagueRate = 100 * lgOf(active, "high");
+    for (const [team, obs] of bySeason.get(active)!) {
+      const n = obs.length;
+      if (n < 10) continue;
+      const high = obs.filter((o) => o.high === 1).length;
+      highScoring.push({ team, n, high, ratePct: (100 * high) / n, leagueRatePct: leagueRate });
+    }
+    highScoring.sort((a, b) => b.ratePct - a.ratePct);
   }
 
   const nTeams = Math.max(...withinSeason.map((w) => w.n), ...acrossSeasons.map((a) => a.n), 10);
@@ -207,6 +231,8 @@ export function analyzeSeasons(matches: PlayedMatch[]): SeasonReport | null {
     noiseBound,
     activeSeason: active,
     hotTeams: hotTeams.slice(0, 8),
+    highScoring: highScoring.slice(0, 5),
+    standings: active ? buildStandings(matches, active) : [],
     interpretation: parts.join(" "),
   };
 }

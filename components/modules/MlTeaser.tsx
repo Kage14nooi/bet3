@@ -9,6 +9,7 @@ interface MlSummary {
     generatedAt: string;
     result: {
       matchesWithOdds: number;
+      patterns?: { alerts?: { level: string }[] } | null;
       nTest: number;
       validated: boolean;
       market: { accuracy: number; logLoss: number };
@@ -40,6 +41,9 @@ export function MlTeaser() {
 
   const r = data?.latest?.result;
   const progress = r ? Math.min(1, r.matchesWithOdds / NEEDED) : 0;
+  const alerts = r?.patterns?.alerts ?? [];
+  const opportunities = alerts.filter((a) => a.level === "opportunity").length;
+  const watches = alerts.filter((a) => a.level === "watch").length;
 
   return (
     <Link
@@ -63,9 +67,23 @@ export function MlTeaser() {
                     : `${r.matchesWithOdds}/${NEEDED} matchs avant verdict · précision ${(r.model.accuracy * 100).toFixed(0)}% (cotes : ${(r.market.accuracy * 100).toFixed(0)}%)`}
           </p>
         </div>
-        <span className="shrink-0 rounded-full bg-white/[0.1] px-3 py-1.5 text-[11px] font-semibold text-white transition-transform group-hover:translate-x-0.5">
-          Voir l&apos;avancement →
-        </span>
+        <div className="flex shrink-0 flex-col items-end gap-1.5">
+          <span className="rounded-full bg-white/[0.1] px-3 py-1.5 text-[11px] font-semibold text-white transition-transform group-hover:translate-x-0.5">
+            Voir l&apos;avancement →
+          </span>
+          {(opportunities > 0 || watches > 0) && (
+            <span className="flex gap-1 text-[10px] font-bold">
+              {opportunities > 0 && (
+                <span className="animate-pulse-soft rounded-full bg-accent-green/25 px-2 py-0.5 text-accent-green">
+                  🚨 {opportunities}
+                </span>
+              )}
+              {watches > 0 && (
+                <span className="rounded-full bg-accent-amber/25 px-2 py-0.5 text-accent-amber">👀 {watches}</span>
+              )}
+            </span>
+          )}
+        </div>
       </div>
       {r && (
         <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-white/[0.1]">

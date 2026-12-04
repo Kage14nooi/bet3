@@ -8,6 +8,7 @@
 // Un schema n'est "confirme" que s'il est significatif en decouverte ET dans le
 // meme sens en confirmation.
 import type { PlayedMatch } from "./core";
+import { addResult, rankTeams, type Acc } from "./standings";
 
 export interface PatternFinding {
   family: string;
@@ -24,12 +25,29 @@ export interface PatternFinding {
   confirmed: boolean;
 }
 
+export type AlertLevel = "opportunity" | "solid" | "watch";
+
+export interface PatternAlert {
+  level: AlertLevel;
+  family: string;
+  label: string;
+  n: number;
+  observed: number;
+  expected: number;
+  unit: "%" | "buts";
+  z: number;
+  roiPct: number | null;
+  pBonferroni: number;
+  note: string;
+}
+
 export interface PatternReport {
   tested: number;
   significantRaw: number; // |z| >= 1.96 sans correction
   confirmedCount: number;
   expectedFalsePositives: number; // ~ 5 % des hypotheses
   findings: PatternFinding[]; // les plus marquants (|z| decroissant)
+  alerts: PatternAlert[]; // ce qui merite attention (opportunite, constat solide, a surveiller)
 }
 
 interface PRow {
@@ -41,6 +59,21 @@ interface PRow {
   odds: [number, number, number] | null;
   prevGoals: number | null; // buts moyens du round precedent
   prevFav: number | null; // taux de favoris gagnants du round precedent
+  hPrev: number | null; // total de buts du match precedent de l'equipe a domicile
+  aPrev: number | null; // idem pour l'equipe a l'exterieur
+  h5: number; // nb de matchs a >= 5 buts parmi les 5 derniers de l'equipe a domicile
+  a5: number;
+  hSeq: string; // 3 derniers resultats de l'equipe a domicile, du plus ancien au plus recent (W/D/L)
+  aSeq: string;
+  hRank: number | null; // place au classement de la saison AVANT le match (1 = leader)
+  aRank: number | null;
+  hGames: number; // matchs deja joues dans la saison
+  aGames: number;
+  nTeams: number;
+  hSurp: string; // derniere surprise de l equipe a domicile : UL (battue en favorite), UW (a battu plus fort), FD (tenue en echec en favorite)
+  aSurp: string;
+  hClimb: number | null; // places gagnees (+) ou perdues (-) au classement sur les 5 derniers rounds
+  aClimb: number | null;
 }
 
 type Pick =
@@ -90,6 +123,21 @@ function buildRows(matches: PlayedMatch[]): PRow[] {
       odds: m.odds,
       prevGoals: null,
       prevFav: null,
+      hPrev: null,
+      aPrev: null,
+      h5: 0,
+      a5: 0,
+      hSeq: "",
+      aSeq: "",
+      hRank: null,
+      aRank: null,
+      hGames: 0,
+      aGames: 0,
+      nTeams: 0,
+      hSurp: "",
+      aSurp: "",
+      hClimb: null,
+      aClimb: null,
     } as PRow;
   });
 
@@ -110,6 +158,71 @@ function buildRows(matches: PlayedMatch[]): PRow[] {
     for (const r of groups[i]) {
       r.prevGoals = goals;
       r.prevFav = fav;
+    }
+  }
+  // Recidive : ce que chaque equipe vient de faire (ses totaux de buts precedents).
+  const lastTotals = new Map<string, number[]>();
+  const lastResults = new Map<string, string>(); // W/D/L des derniers matchs de chaque equipe
+  const tables = new Map<string, Map<string, Acc>>(); // classement courant de chaque saison
+  const lastSurprise = new Map<string, string>();
+  const rankHist = new Map<string, number[]>(); // place de chaque equipe round apres round (par saison)
+  for (const g of groups) {
+    // Classement de la saison AVANT ce round (aucune info du futur).
+    const season = g[0].m.season ?? "s0";
+    const tbl = tables.get(season) ?? new Map<string, Acc>();
+    tables.set(season, tbl);
+    const ranks = new Map(rankTeams(tbl).map((team, i) => [team, i + 1] as const));
+    for (const [team, rank] of ranks) {
+      const key = `${season}|${team}`;
+      const list = rankHist.get(key) ?? [];
+      list.push(rank);
+      rankHist.set(key, list);
+    }
+    const climb = (team: string): number | null => {
+      const h = rankHist.get(`${season}|${team}`) ?? [];
+      return h.length >= 6 ? h[h.length - 6] - h[h.length - 1] : null;
+    };
+    for (const r of g) {
+      r.hSurp = lastSurprise.get(r.m.home) ?? "";
+      r.aSurp = lastSurprise.get(r.m.away) ?? "";
+      r.hClimb = climb(r.m.home);
+      r.aClimb = climb(r.m.away);
+      r.hRank = ranks.get(r.m.home) ?? null;
+      r.aRank = ranks.get(r.m.away) ?? null;
+      r.hGames = tbl.get(r.m.home)?.played ?? 0;
+      r.aGames = tbl.get(r.m.away)?.played ?? 0;
+      r.nTeams = ranks.size;
+      r.hSeq = lastResults.get(r.m.home) ?? "";
+      r.aSeq = lastResults.get(r.m.away) ?? "";
+      const hl = lastTotals.get(r.m.home) ?? [];
+      const al = lastTotals.get(r.m.away) ?? [];
+      r.hPrev = hl.at(-1) ?? null;
+      r.aPrev = al.at(-1) ?? null;
+      r.h5 = hl.slice(-5).filter((x) => x >= 5).length;
+      r.a5 = al.slice(-5).filter((x) => x >= 5).length;
+    }
+    for (const r of g) {
+      for (const t of [r.m.home, r.m.away]) {
+        const list = lastTotals.get(t) ?? [];
+        list.push(r.total);
+        lastTotals.set(t, list);
+      }
+      const homeChar = r.res === 0 ? "W" : r.res === 1 ? "D" : "L";
+      const awayChar = r.res === 2 ? "W" : r.res === 1 ? "D" : "L";
+      lastResults.set(r.m.home, ((lastResults.get(r.m.home) ?? "") + homeChar).slice(-3));
+      lastResults.set(r.m.away, ((lastResults.get(r.m.away) ?? "") + awayChar).slice(-3));
+      addResult(tbl, r.m.home, r.m.hg, r.m.ag);
+      addResult(tbl, r.m.away, r.m.ag, r.m.hg);
+      // Surprise du match (selon les cotes d'ouverture) pour chaque equipe.
+      const flag = (pWin: number, won: boolean, drew: boolean, lost: boolean) =>
+        lost && pWin >= 0.55 ? "UL" : won && pWin <= 0.3 ? "UW" : drew && pWin >= 0.55 ? "FD" : "";
+      if (r.p) {
+        lastSurprise.set(r.m.home, flag(r.p[0], r.res === 0, r.res === 1, r.res === 2));
+        lastSurprise.set(r.m.away, flag(r.p[2], r.res === 2, r.res === 1, r.res === 0));
+      } else {
+        lastSurprise.set(r.m.home, "");
+        lastSurprise.set(r.m.away, "");
+      }
     }
   }
   return rows;
@@ -241,6 +354,185 @@ function buildHypotheses(rows: PRow[]): Hyp[] {
     });
   }
 
+  // 5b) Recidive : une equipe qui vient de marquer beaucoup (ou de faire 0-0) recommence-t-elle ?
+  const base5 = mean(rows.map((r) => (r.total >= 5 ? 1 : 0)));
+  const base0 = mean(rows.map((r) => (r.total === 0 ? 1 : 0)));
+  const known = (r: PRow) => r.hPrev !== null && r.aPrev !== null;
+  const rec: [string, (r: PRow) => boolean, (r: PRow) => boolean, number][] = [
+    ["Plus de 4 buts après un match à 5 buts ou plus d'une des équipes", (r) => known(r) && ((r.hPrev ?? 0) >= 5 || (r.aPrev ?? 0) >= 5), (r) => r.total >= 5, base5],
+    ["Plus de 4 buts quand les DEUX équipes viennent de faire 5 buts ou plus", (r) => known(r) && (r.hPrev ?? 0) >= 5 && (r.aPrev ?? 0) >= 5, (r) => r.total >= 5, base5],
+    ["Plus de 4 buts si une équipe a eu 5 buts ou plus sur ses 5 derniers matchs", (r) => known(r) && (r.h5 >= 1 || r.a5 >= 1), (r) => r.total >= 5, base5],
+    ["Plus de 4 buts si aucune équipe n'a eu 5 buts ou plus sur ses 5 derniers", (r) => known(r) && r.h5 === 0 && r.a5 === 0, (r) => r.total >= 5, base5],
+    ["0-0 après un 0-0 d'une des équipes", (r) => known(r) && (r.hPrev === 0 || r.aPrev === 0), (r) => r.total === 0, base0],
+  ];
+  for (const [label, include, event, base] of rec)
+    hyps.push({
+      family: "Récidive",
+      label,
+      kind: "binary",
+      pick: (r) => (include(r) ? { event: event(r), p: base } : null),
+    });
+
+  // 5c) Schemas de victoires / nuls / defaites : l'equipe gagne-t-elle plus (ou moins) que ses
+  //     cotes ne l'annoncent apres une serie donnee ? (teste a domicile et a l'exterieur)
+  const seqRules: [string, (s: string) => boolean][] = [
+    ["vient de gagner 2 fois de suite", (s) => s.endsWith("WW")],
+    ["sur une série de 3 victoires", (s) => s === "WWW"],
+    ["vient de perdre 2 fois de suite", (s) => s.endsWith("LL")],
+    ["sur une série de 3 défaites", (s) => s === "LLL"],
+    ["vient de faire match nul", (s) => s.endsWith("D")],
+    ["vient de gagner après une défaite", (s) => s.endsWith("LW")],
+    ["vient de perdre après une victoire", (s) => s.endsWith("WL")],
+    ["sans victoire sur ses 3 derniers", (s) => s.length === 3 && !s.includes("W")],
+  ];
+  for (const [label, cond] of seqRules)
+    for (const side of ["home", "away"] as const)
+      hyps.push({
+        family: "Séries V/N/D",
+        label: `Équipe ${side === "home" ? "à domicile" : "à l'extérieur"} ${label} : gagne`,
+        kind: "binary",
+        pick: (r) => {
+          if (!r.p || !r.odds) return null;
+          const seq = side === "home" ? r.hSeq : r.aSeq;
+          if (!cond(seq)) return null;
+          const k = side === "home" ? 0 : 2;
+          return { event: r.res === k, p: r.p[k], odds: r.odds[k] };
+        },
+      });
+  hyps.push({
+    family: "Séries V/N/D",
+    label: "Nul quand les deux équipes viennent de faire match nul",
+    kind: "binary",
+    pick: (r) =>
+      r.p && r.odds && r.hSeq.endsWith("D") && r.aSeq.endsWith("D")
+        ? { event: r.res === 1, p: r.p[1], odds: r.odds[1] }
+        : null,
+  });
+  hyps.push({
+    family: "Séries V/N/D",
+    label: "Nul quand les deux équipes sont sur 2 victoires de suite",
+    kind: "binary",
+    pick: (r) =>
+      r.p && r.odds && r.hSeq.endsWith("WW") && r.aSeq.endsWith("WW")
+        ? { event: r.res === 1, p: r.p[1], odds: r.odds[1] }
+        : null,
+  });
+
+  // 5d) Classement : haut contre bas du tableau, leader, dernier, ecart de places.
+  //     Le classement ne compte qu'apres 8 matchs joues par chaque equipe.
+  const ready = (r: PRow) =>
+    r.hRank !== null && r.aRank !== null && r.hGames >= 8 && r.aGames >= 8 && r.nTeams >= 10;
+  const win = (r: PRow, k: 0 | 2): Pick =>
+    r.p && r.odds ? { event: r.res === k, p: r.p[k], odds: r.odds[k] } : null;
+  const draw = (r: PRow): Pick =>
+    r.p && r.odds ? { event: r.res === 1, p: r.p[1], odds: r.odds[1] } : null;
+  const top = (rank: number | null) => rank !== null && rank <= 5;
+  const bottom = (rank: number | null, n: number) => rank !== null && rank > n - 5;
+  const rankRules: [string, (r: PRow) => Pick][] = [
+    ["Haut du tableau (top 5) reçoit un bas du tableau (5 derniers) : domicile gagne", (r) => (ready(r) && top(r.hRank) && bottom(r.aRank, r.nTeams) ? win(r, 0) : null)],
+    ["Bas du tableau (5 derniers) reçoit un top 5 : extérieur gagne", (r) => (ready(r) && bottom(r.hRank, r.nTeams) && top(r.aRank) ? win(r, 2) : null)],
+    ["Le leader du classement joue à domicile : il gagne", (r) => (ready(r) && r.hRank === 1 ? win(r, 0) : null)],
+    ["Le leader du classement joue à l'extérieur : il gagne", (r) => (ready(r) && r.aRank === 1 ? win(r, 2) : null)],
+    ["Le dernier du classement joue à domicile : il gagne", (r) => (ready(r) && r.hRank === r.nTeams ? win(r, 0) : null)],
+    ["Le dernier du classement joue à l'extérieur : il gagne", (r) => (ready(r) && r.aRank === r.nTeams ? win(r, 2) : null)],
+    ["10 places ou plus d'avance pour l'équipe à domicile : elle gagne", (r) => (ready(r) && (r.aRank as number) - (r.hRank as number) >= 10 ? win(r, 0) : null)],
+    ["10 places ou plus d'avance pour l'équipe à l'extérieur : elle gagne", (r) => (ready(r) && (r.hRank as number) - (r.aRank as number) >= 10 ? win(r, 2) : null)],
+    ["Deux équipes du top 5 se rencontrent : match nul", (r) => (ready(r) && top(r.hRank) && top(r.aRank) ? draw(r) : null)],
+    ["Deux équipes du bas du tableau se rencontrent : match nul", (r) => (ready(r) && bottom(r.hRank, r.nTeams) && bottom(r.aRank, r.nTeams) ? draw(r) : null)],
+  ];
+  for (const [label, pick] of rankRules)
+    hyps.push({ family: "Classement", label, kind: "binary", pick });
+
+  // 5e) Coups de theatre : le meilleur battu par le plus faible, jeu egal, montee / chute brutale.
+  const surpriseRules: [string, string][] = [
+    ["UL", "vient de perdre alors qu'elle était favorite"],
+    ["UW", "vient de battre une équipe plus forte (surprise)"],
+    ["FD", "vient d'être tenue en échec alors qu'elle était favorite"],
+  ];
+  for (const [code, label] of surpriseRules)
+    for (const side of ["home", "away"] as const)
+      hyps.push({
+        family: "Surprises",
+        label: `Équipe ${side === "home" ? "à domicile" : "à l'extérieur"} ${label} : gagne`,
+        kind: "binary",
+        pick: (r) => ((side === "home" ? r.hSurp : r.aSurp) === code ? win(r, side === "home" ? 0 : 2) : null),
+      });
+  for (const side of ["home", "away"] as const)
+    for (const [dir, label] of [[1, "a gagné 4 places ou plus en 5 rounds"], [-1, "a perdu 4 places ou plus en 5 rounds"]] as [number, string][])
+      hyps.push({
+        family: "Surprises",
+        label: `Équipe ${side === "home" ? "à domicile" : "à l'extérieur"} qui ${label} : gagne`,
+        kind: "binary",
+        pick: (r) => {
+          const c = side === "home" ? r.hClimb : r.aClimb;
+          return c !== null && c * dir >= 4 ? win(r, side === "home" ? 0 : 2) : null;
+        },
+      });
+  hyps.push({
+    family: "Jeu égal",
+    label: "Cotes 1 et 2 presque identiques (écart < 6 pts) : match nul",
+    kind: "binary",
+    pick: (r) => (r.p && Math.abs(r.p[0] - r.p[2]) < 0.06 ? draw(r) : null),
+  });
+  hyps.push({
+    family: "Jeu égal",
+    label: "Un favori à 70 % ou plus : match nul",
+    kind: "binary",
+    pick: (r) => (r.p && Math.max(...r.p) >= 0.7 ? draw(r) : null),
+  });
+
+  // 5f) Rebond apres un nul ou une defaite : l'equipe "monte-t-elle en fleche" (victoire par 2 buts
+  //     ou plus, 3 buts marques ou plus) ou le match explose-t-il (5 ou 6 buts) ?
+  const frac = (f: (r: PRow) => boolean) => mean(rows.map((r) => (f(r) ? 1 : 0)));
+  const baseTot5b = frac((r) => r.total >= 5);
+  const baseTot6 = frac((r) => r.total === 6);
+  const baseBig = { home: frac((r) => r.m.hg - r.m.ag >= 2), away: frac((r) => r.m.ag - r.m.hg >= 2) };
+  const baseThree = { home: frac((r) => r.m.hg >= 3), away: frac((r) => r.m.ag >= 3) };
+  const afterRules: [string, (s: string) => boolean][] = [
+    ["vient de faire match nul", (s) => s.endsWith("D")],
+    ["vient de faire 2 matchs nuls de suite", (s) => s.endsWith("DD")],
+    ["vient de perdre", (s) => s.endsWith("L")],
+  ];
+  for (const [label, cond] of afterRules)
+    for (const side of ["home", "away"] as const) {
+      const seqOf = (r: PRow) => (side === "home" ? r.hSeq : r.aSeq);
+      const who = side === "home" ? "à domicile" : "à l'extérieur";
+      hyps.push({
+        family: "Rebond",
+        label: `Équipe ${who} ${label} : gagne par 2 buts ou plus`,
+        kind: "binary",
+        pick: (r) =>
+          cond(seqOf(r))
+            ? { event: side === "home" ? r.m.hg - r.m.ag >= 2 : r.m.ag - r.m.hg >= 2, p: baseBig[side] }
+            : null,
+      });
+      hyps.push({
+        family: "Rebond",
+        label: `Équipe ${who} ${label} : marque 3 buts ou plus`,
+        kind: "binary",
+        pick: (r) =>
+          cond(seqOf(r)) ? { event: side === "home" ? r.m.hg >= 3 : r.m.ag >= 3, p: baseThree[side] } : null,
+      });
+      hyps.push({
+        family: "Rebond",
+        label: `Équipe ${who} ${label} : match à 5 buts ou plus`,
+        kind: "binary",
+        pick: (r) => (cond(seqOf(r)) ? { event: r.total >= 5, p: baseTot5b } : null),
+      });
+      hyps.push({
+        family: "Rebond",
+        label: `Équipe ${who} ${label} : match à 6 buts`,
+        kind: "binary",
+        pick: (r) => (cond(seqOf(r)) ? { event: r.total === 6, p: baseTot6 } : null),
+      });
+    }
+  hyps.push({
+    family: "Rebond",
+    label: "Les deux équipes viennent de faire nul : match à 5 buts ou plus",
+    kind: "binary",
+    pick: (r) => (r.hSeq.endsWith("D") && r.aSeq.endsWith("D") ? { event: r.total >= 5, p: baseTot5b } : null),
+  });
+
   // 6) Scores et totaux : frequence reelle vs loi de Poisson (hors marche : sans cote)
   const lamH = mean(rows.map((r) => r.m.hg)) || 1.3;
   const lamA = mean(rows.map((r) => r.m.ag)) || 1.1;
@@ -347,7 +639,20 @@ export function scanPatterns(matches: PlayedMatch[]): PatternReport | null {
   for (const h of hyps) {
     const all = evaluate(h, rows, bAll);
     if (!all || all.n < MIN_N) continue;
-    results.push({ h, all, d: evaluate(h, discovery, bD), c: evaluate(h, confirm, bC) });
+    // Decouverte / confirmation : pour un test binaire (souvent base sur les cotes, qui n'existent
+    // que pour les matchs recents), on coupe les cas CONCERNES 60/40 dans le temps, pas tous les matchs.
+    let d: Stat | null;
+    let c: Stat | null;
+    if (h.kind === "mean") {
+      d = evaluate(h, discovery, bD);
+      c = evaluate(h, confirm, bC);
+    } else {
+      const included = rows.filter((r) => h.pick(r) !== null);
+      const k = Math.floor(included.length * 0.6);
+      d = evaluate(h, included.slice(0, k), bD);
+      c = evaluate(h, included.slice(k), bC);
+    }
+    results.push({ h, all, d, c });
   }
 
   const M = results.length;
@@ -377,6 +682,48 @@ export function scanPatterns(matches: PlayedMatch[]): PatternReport | null {
   });
 
   findings.sort((a, b) => Number(b.confirmed) - Number(a.confirmed) || Math.abs(b.z) - Math.abs(a.z));
+  // Alertes : 3 niveaux, du plus au moins fort.
+  //  - opportunity : confirme sur des matchs recents ET rendement positif si on avait parie
+  //  - solid       : effet confirme et solide apres correction, mais pas directement pariable
+  //  - watch       : pas confirme, mais ecart net (|z| >= 2), meme sens sur les deux periodes
+  //                  et rendement positif : a surveiller quand les donnees augmentent
+  const alerts: PatternAlert[] = [];
+  for (const f of findings) {
+    const sameSign =
+      f.zDiscovery !== null && f.zConfirm !== null && Math.sign(f.zDiscovery) === Math.sign(f.zConfirm);
+    const base = {
+      family: f.family,
+      label: f.label,
+      n: f.n,
+      observed: f.observed,
+      expected: f.expected,
+      unit: f.unit,
+      z: f.z,
+      roiPct: f.roiPct,
+      pBonferroni: f.pBonferroni,
+    };
+    if (f.confirmed && f.roiPct !== null && f.roiPct > 0)
+      alerts.push({ ...base, level: "opportunity", note: "Confirmé sur des matchs récents et rentable : à vérifier encore avec plus de données avant de miser." });
+    else if (f.confirmed && f.roiPct === null && f.pBonferroni < 0.05)
+      alerts.push({ ...base, level: "solid", note: "Effet réel (résiste à la correction), mais on ne peut pas miser dessus directement : à tester avec les marchés de buts." });
+    else if (
+      !f.confirmed &&
+      Math.abs(f.z) >= 2 &&
+      sameSign &&
+      Math.min(Math.abs(f.zDiscovery ?? 0), Math.abs(f.zConfirm ?? 0)) >= 1 &&
+      (f.roiPct === null || (f.z > 0 ? f.roiPct > 0 : f.roiPct < 0))
+    )
+      alerts.push({ ...base, level: "watch", note: "Pas encore confirmé (trop peu de cas) : écart net et de même sens sur les deux périodes. À surveiller." });
+  }
+  const order: Record<AlertLevel, number> = { opportunity: 0, solid: 1, watch: 2 };
+  // A niveau egal : d'abord ce sur quoi on peut miser (avec rendement), puis les constats sur les buts.
+  alerts.sort(
+    (a, b) =>
+      order[a.level] - order[b.level] ||
+      Number(b.roiPct !== null) - Number(a.roiPct !== null) ||
+      Math.abs(b.z) - Math.abs(a.z),
+  );
+
 
   return {
     tested: M,
@@ -384,5 +731,140 @@ export function scanPatterns(matches: PlayedMatch[]): PatternReport | null {
     confirmedCount,
     expectedFalsePositives: Math.round(M * 0.05 * 10) / 10,
     findings: findings.slice(0, 15),
+    alerts: alerts.slice(0, 8),
   };
+}
+
+// ---------------------------------------------------------------------------
+// Alertes appliquees aux MATCHS A VENIR : quels cas de figure repere par l'etude
+// concernent chacun des matchs du prochain round ?
+// ---------------------------------------------------------------------------
+export interface FixtureAlertInput {
+  home: string;
+  away: string;
+  round: number;
+  seasonId?: string;
+  odds: { home: number | null; draw: number | null; away: number | null };
+}
+
+export interface FixtureAlertHit {
+  home: string;
+  away: string;
+  level: AlertLevel;
+  family: string;
+  label: string;
+  observed: number;
+  expected: number;
+  unit: "%" | "buts";
+  z: number;
+  roiPct: number | null;
+  n: number;
+  note: string;
+}
+
+/**
+ * Rejoue les memes regles que l'etude sur les matchs a venir (dont on connait les cotes et
+ * l'historique, pas le resultat) et renvoie, pour chaque alerte active, les matchs concernes.
+ */
+export function alertsForFixtures(
+  matches: PlayedMatch[],
+  fixtures: FixtureAlertInput[],
+  alerts: PatternAlert[],
+): FixtureAlertHit[] {
+  if (!fixtures.length || !alerts.length || matches.length < 100) return [];
+  const lastT = Math.max(...matches.map((m) => m.t));
+  const lastSeason = [...matches].sort((a, b) => b.t - a.t)[0].season;
+  const futureT = lastT + 60_000;
+  const pseudo: PlayedMatch[] = fixtures.map((f) => ({
+    t: futureT,
+    round: f.round,
+    home: f.home,
+    away: f.away,
+    hg: 0, // resultat inconnu : jamais utilise, seules les variables d'avant-match comptent
+    ag: 0,
+    odds:
+      f.odds.home && f.odds.draw && f.odds.away && f.odds.home > 1 && f.odds.draw > 1 && f.odds.away > 1
+        ? [f.odds.home, f.odds.draw, f.odds.away]
+        : null,
+    season: f.seasonId ?? lastSeason,
+  }));
+
+  const rows = buildRows([...matches, ...pseudo]);
+  const hyps = buildHypotheses(rows);
+  const futureRows = rows.filter((r) => r.m.t === futureT);
+
+  const hits: FixtureAlertHit[] = [];
+  for (const a of alerts) {
+    const h = hyps.find((x) => x.family === a.family && x.label === a.label);
+    if (!h) continue;
+    const matched = futureRows.filter((r) => h.pick(r) !== null);
+    // Une alerte qui s'applique a (presque) tous les matchs est generale (ex. un score plus ou moins
+    // frequent que prevu) : elle ne dit rien de precis sur un match, on ne l'attache pas aux matchs.
+    if (futureRows.length >= 4 && matched.length >= futureRows.length - 1) continue;
+    for (const r of matched) {
+      hits.push({
+        home: r.m.home,
+        away: r.m.away,
+        level: a.level,
+        family: a.family,
+        label: a.label,
+        observed: a.observed,
+        expected: a.expected,
+        unit: a.unit,
+        z: a.z,
+        roiPct: a.roiPct,
+        n: a.n,
+        note: a.note,
+      });
+    }
+  }
+  return hits;
+}
+
+// ---------------------------------------------------------------------------
+// Verification apres coup : que s'est-il passe sur les matchs ou une alerte s'appliquait ?
+// ---------------------------------------------------------------------------
+export interface AlertOutcome {
+  family: string;
+  label: string;
+  level: AlertLevel;
+  home: string;
+  away: string;
+  kind: "binary" | "mean";
+  /** Binaire : l'evenement vise s'est-il produit ? */
+  event: boolean | null;
+  /** Binaire : probabilite attendue ; moyenne : valeur de reference. */
+  expected: number;
+  /** Moyenne : valeur observee (ex. total de buts). */
+  value: number | null;
+  odds: number | null;
+}
+
+/**
+ * `matches` doit contenir les matchs DEJA JOUES (y compris ceux du test) ; les variables d'avant-match
+ * de chaque ligne ne dependent que du passe, donc la meme regle est evaluee sans fuite d'information.
+ */
+export function evaluateAlertHits(
+  matches: PlayedMatch[],
+  hits: { home: string; away: string; round: number; seasonId?: string; family: string; label: string; level: AlertLevel; expected: number }[],
+): AlertOutcome[] {
+  const rows = buildRows(matches);
+  const hyps = buildHypotheses(rows);
+  const index = new Map(rows.map((r) => [`${r.m.season ?? "s0"}|${r.m.round}|${r.m.home}|${r.m.away}`, r]));
+  const out: AlertOutcome[] = [];
+  for (const h of hits) {
+    const row = index.get(`${h.seasonId ?? "s0"}|${h.round}|${h.home}|${h.away}`);
+    const hyp = hyps.find((x) => x.family === h.family && x.label === h.label);
+    if (!row || !hyp) continue;
+    if (hyp.kind === "binary") {
+      const pk = hyp.pick(row);
+      if (!pk) continue;
+      out.push({ family: h.family, label: h.label, level: h.level, home: h.home, away: h.away, kind: "binary", event: pk.event, expected: pk.p, value: null, odds: pk.odds ?? null });
+    } else {
+      const pk = hyp.pick(row);
+      if (!pk) continue;
+      out.push({ family: h.family, label: h.label, level: h.level, home: h.home, away: h.away, kind: "mean", event: null, expected: h.expected, value: pk.value, odds: null });
+    }
+  }
+  return out;
 }

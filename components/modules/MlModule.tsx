@@ -101,6 +101,64 @@ export function MlModule() {
         </p>
       </Card>
 
+      {(() => {
+        const alerts = r.patterns?.alerts ?? [];
+        const count = (l: string) => alerts.filter((a) => a.level === l).length;
+        const opp = count("opportunity");
+        const levelStyle = {
+          opportunity: { tag: "🚨 OPPORTUNITÉ", box: "border-accent-green/50 bg-accent-green/[0.08]", pill: "bg-accent-green/25 text-accent-green" },
+          solid: { tag: "✅ CONSTAT SOLIDE", box: "border-accent-blue/40 bg-accent-blue/[0.07]", pill: "bg-accent-blue/25 text-accent-blue" },
+          watch: { tag: "👀 À SURVEILLER", box: "border-accent-amber/35 bg-accent-amber/[0.06]", pill: "bg-accent-amber/25 text-accent-amber" },
+        } as const;
+        return (
+          <Card accent={opp > 0} className={opp > 0 ? "" : "border-accent-amber/30"}>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <CardTitle className="mb-0">🚨 Alertes &amp; opportunités</CardTitle>
+              <div className="flex gap-1.5 text-[10px] font-semibold">
+                <span className="rounded-full bg-accent-green/20 px-2 py-0.5 text-accent-green">🚨 {opp}</span>
+                <span className="rounded-full bg-accent-blue/20 px-2 py-0.5 text-accent-blue">✅ {count("solid")}</span>
+                <span className="rounded-full bg-accent-amber/20 px-2 py-0.5 text-accent-amber">👀 {count("watch")}</span>
+              </div>
+            </div>
+            {alerts.length === 0 ? (
+              <p className="mt-3 text-xs leading-relaxed text-white/60">
+                Aucune opportunité exploitable pour l&apos;instant. Le système re-teste toutes les 2 heures
+                et s&apos;allumera dès qu&apos;un schéma est confirmé sur des matchs récents et rentable.
+              </p>
+            ) : (
+              <div className="mt-3 space-y-2">
+                {alerts.map((a) => {
+                  const st = levelStyle[a.level];
+                  return (
+                    <div key={a.family + a.label} className={`rounded-xl border p-3 ${st.box}`}>
+                      <div className="flex items-start justify-between gap-2">
+                        <span className="text-[11px] leading-snug text-white/90">
+                          <span className="text-white/45">{a.family} · </span>
+                          {a.label}
+                        </span>
+                        <span className={`shrink-0 rounded-full px-2 py-0.5 text-[9px] font-bold ${st.pill}`}>{st.tag}</span>
+                      </div>
+                      <p className="mt-1.5 font-mono text-[10px] text-white/55">
+                        {a.n} cas · observé {a.observed.toFixed(1)}
+                        {a.unit === "%" ? "%" : ""} vs attendu {a.expected.toFixed(1)}
+                        {a.unit === "%" ? "%" : ""} · z {a.z.toFixed(1)}
+                        {a.roiPct != null ? ` · rendement ${a.roiPct > 0 ? "+" : ""}${a.roiPct.toFixed(0)}%` : ""}
+                      </p>
+                      <p className="mt-1 text-[10px] leading-snug text-white/45">{a.note}</p>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+            <p className="mt-3 text-[10px] leading-relaxed text-white/35">
+              🚨 confirmé sur des matchs récents et rentable · ✅ effet réel mais non pariable directement · 👀 écart net
+              mais pas encore confirmé. Un « à surveiller » n&apos;est pas une consigne : avec des dizaines de tests, certains
+              paraissent gagnants par hasard.
+            </p>
+          </Card>
+        );
+      })()}
+
       <Card className="border-accent-violet/30">
         <CardTitle>Comment il apprend, tout seul</CardTitle>
         <ol className="space-y-2 text-xs text-white/70">
@@ -453,6 +511,78 @@ export function MlModule() {
               <p className="mt-2 text-[10px] leading-relaxed text-white/40">
                 Valables pour la saison en cours ; le modèle repart de zéro à chaque nouvelle saison et
                 mesure de nouveau.
+              </p>
+            </div>
+          )}
+        </Card>
+      )}
+
+      {r.seasons?.standings && r.seasons.standings.length > 0 && (
+        <Card className="border-accent-amber/30">
+          <CardTitle>🏆 Classement · saison {r.seasons.activeSeason}</CardTitle>
+          <p className="text-[11px] leading-relaxed text-white/50">
+            Reconstitué à partir des scores (3 points la victoire, 1 le nul). La flèche montre les places
+            gagnées ou perdues en 5 rounds.
+          </p>
+          <div className="mt-3 overflow-hidden rounded-xl border border-white/[0.08] text-[11px]">
+            {r.seasons.standings.map((s, i, all) => (
+              <div
+                key={s.team}
+                className={`grid grid-cols-[2.6rem_minmax(0,1fr)_auto_2rem_auto] items-center gap-2 border-b border-white/[0.05] px-3 py-1.5 last:border-b-0 ${
+                  i < 3 ? "bg-accent-green/[0.07]" : i >= all.length - 3 ? "bg-accent-pink/[0.06]" : ""
+                }`}
+              >
+                <span className="font-mono text-white/60">
+                  {s.rank}
+                  {s.rankChange != null && s.rankChange !== 0 && (
+                    <span className={s.rankChange > 0 ? "ml-0.5 text-accent-green" : "ml-0.5 text-accent-pink"}>
+                      {s.rankChange > 0 ? "▲" : "▼"}
+                      {Math.abs(s.rankChange)}
+                    </span>
+                  )}
+                </span>
+                <span className="truncate text-white/90">{s.team}</span>
+                <span className="font-mono text-white/45">
+                  {s.w}V {s.d}N {s.l}D
+                </span>
+                <span className="text-right font-mono font-semibold text-white">{s.pts}</span>
+                <span className="flex gap-0.5">
+                  {s.form.split("").map((c, k) => (
+                    <span
+                      key={k}
+                      className={`flex h-4 w-4 items-center justify-center rounded text-[8px] font-bold ${
+                        c === "W"
+                          ? "bg-accent-green/25 text-accent-green"
+                          : c === "D"
+                            ? "bg-accent-amber/25 text-accent-amber"
+                            : "bg-accent-pink/25 text-accent-pink"
+                      }`}
+                    >
+                      {c === "W" ? "V" : c === "L" ? "D" : "N"}
+                    </span>
+                  ))}
+                </span>
+              </div>
+            ))}
+          </div>
+
+          {r.seasons.highScoring && r.seasons.highScoring.length > 0 && (
+            <div className="mt-4">
+              <p className="mb-1.5 text-[11px] font-semibold text-white/80">
+                Équipes aux matchs à 5 buts ou plus, cette saison
+              </p>
+              <ul className="space-y-1 text-[11px]">
+                {r.seasons.highScoring.map((h) => (
+                  <li key={h.team} className="flex items-center justify-between rounded-lg bg-white/[0.04] px-3 py-1.5">
+                    <span className="text-white/85">{h.team}</span>
+                    <span className="font-mono text-white/60">
+                      {h.high}/{h.n} · {h.ratePct.toFixed(0)}% <span className="text-white/35">(ligue {h.leagueRatePct.toFixed(0)}%)</span>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-2 text-[10px] leading-relaxed text-white/40">
+                Le détecteur vérifie à chaque passage si ces matchs se répètent (famille « Récidive »).
               </p>
             </div>
           )}

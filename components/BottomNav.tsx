@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
 
 const tabs = [
@@ -19,9 +20,39 @@ const tabs = [
   },
 ];
 
+type Dot = "opportunity" | "watch" | null;
+
 /** Menu fixe en bas de l'écran : passer des prédictions au machine learning en un geste. */
 export function BottomNav() {
   const pathname = usePathname() ?? "";
+  const [dot, setDot] = useState<Dot>(null);
+
+  // Pastille sur l'onglet ML quand le système a repéré une opportunité ou un cas à surveiller.
+  useEffect(() => {
+    let active = true;
+    const load = () =>
+      fetch("/api/ml", { cache: "no-store" })
+        .then((r) => r.json())
+        .then((j) => {
+          if (!active) return;
+          const alerts: { level: string }[] = j?.latest?.result?.patterns?.alerts ?? [];
+          setDot(
+            alerts.some((a) => a.level === "opportunity")
+              ? "opportunity"
+              : alerts.some((a) => a.level === "watch")
+                ? "watch"
+                : null,
+          );
+        })
+        .catch(() => {});
+    load();
+    const id = setInterval(load, 120_000);
+    return () => {
+      active = false;
+      clearInterval(id);
+    };
+  }, []);
+
   return (
     <nav
       aria-label="Navigation principale"
@@ -36,12 +67,21 @@ export function BottomNav() {
               href={tab.href}
               aria-current={active ? "page" : undefined}
               className={cn(
-                "flex items-center gap-2 rounded-full px-4 py-2.5 text-xs font-semibold transition-all duration-200",
+                "relative flex items-center gap-2 rounded-full px-4 py-2.5 text-xs font-semibold transition-all duration-200",
                 active ? tab.active : "text-white/50 hover:bg-white/[0.06] hover:text-white/80",
               )}
             >
               <span className="text-base leading-none">{tab.icon}</span>
               <span>{tab.label}</span>
+              {tab.href === "/ml" && dot && (
+                <span
+                  aria-label={dot === "opportunity" ? "Opportunité détectée" : "Cas à surveiller"}
+                  className={cn(
+                    "absolute right-2 top-1.5 h-2.5 w-2.5 rounded-full ring-2 ring-[#0a0d1f]",
+                    dot === "opportunity" ? "animate-pulse-soft bg-accent-green" : "bg-accent-amber",
+                  )}
+                />
+              )}
             </Link>
           );
         })}

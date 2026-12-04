@@ -6,6 +6,7 @@ import fs from "node:fs";
 import { predictSeason1X2 } from "../lib/predict1X2";
 import { predictWithCoefficients } from "../lib/ml/core";
 import { loadLatestStudy, loadPlayedMatches } from "../lib/ml/store";
+import { alertsForFixtures, type FixtureAlertHit } from "../lib/ml/patterns";
 import { fetchUpcomingFixtures } from "../lib/sportyApi";
 
 type Sel = "home" | "draw" | "away";
@@ -19,6 +20,7 @@ interface Saved {
   round: number;
   scheduledAt: string;
   seasonId?: string;
+  alertHits?: (FixtureAlertHit & { round: number; seasonId?: string })[];
   rows: {
     home: string;
     away: string;
@@ -74,7 +76,13 @@ async function predict(file: string): Promise<Saved> {
   });
   rows.sort((a, b) => b.consensus.prob - a.consensus.prob);
 
-  const saved: Saved = { savedAt: new Date().toISOString(), round, scheduledAt: target[0].scheduledAt, seasonId: target[0].seasonId, rows };
+  // Schemas / opportunites suivis par chaque match (regles de l etude, resultats inconnus).
+  const alertHits = alertsForFixtures(
+    played,
+    target.map((f) => ({ home: f.home, away: f.away, round: f.round, seasonId: f.seasonId, odds: f.odds })),
+    latest?.result.patterns?.alerts ?? [],
+  ).map((h) => ({ ...h, round, seasonId: target[0].seasonId }));
+  const saved: Saved = { savedAt: new Date().toISOString(), round, scheduledAt: target[0].scheduledAt, seasonId: target[0].seasonId, alertHits, rows };
   fs.writeFileSync(file, JSON.stringify(saved, null, 2));
 
   console.log(`PRÉDICTIONS — round ${round} — coup d'envoi ${new Date(saved.scheduledAt).toLocaleTimeString("fr-FR")} — enregistrées ${new Date(saved.savedAt).toLocaleTimeString("fr-FR")}`);

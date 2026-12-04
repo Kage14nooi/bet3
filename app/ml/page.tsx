@@ -1,9 +1,16 @@
+import Link from "next/link";
 import { MlModule } from "@/components/modules/MlModule";
 
 export default function MlPage() {
   return (
-    <div className="space-y-6">
+    <div className="mx-auto max-w-[820px] space-y-6">
       <header className="border-b border-white/[0.08] pb-5">
+        <Link
+          href="/dashboard"
+          className="mb-3 inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.06] px-3 py-1.5 text-[11px] font-medium text-white/70 transition-colors hover:border-white/30 hover:bg-white/[0.1] hover:text-white"
+        >
+          ← Dashboard
+        </Link>
         <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-emerald-300/70">
           Apprentissage automatique
         </p>

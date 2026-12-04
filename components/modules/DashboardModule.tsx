@@ -1424,6 +1424,27 @@ export function DashboardModule() {
   const [mlLoading, setMlLoading] = useState(false);
   const [mlError, setMlError] = useState<string | null>(null);
 
+  // Prédiction automatique à chaque nouveau round (activée par défaut, mémorisée).
+  const [autoPredict, setAutoPredict] = useState(true);
+  const lastAutoRound = useRef<number | null>(null);
+  useEffect(() => {
+    try {
+      if (window.localStorage.getItem("vfl-auto-predict") === "off") setAutoPredict(false);
+    } catch {
+      /* stockage indisponible : on garde la valeur par défaut */
+    }
+  }, []);
+  function toggleAutoPredict() {
+    setAutoPredict((value) => {
+      try {
+        window.localStorage.setItem("vfl-auto-predict", value ? "off" : "on");
+      } catch {
+        /* ignore */
+      }
+      return !value;
+    });
+  }
+
   async function runMlPrediction() {
     setMlLoading(true);
     setMlError(null);
@@ -1502,6 +1523,17 @@ export function DashboardModule() {
 
     return () => window.clearInterval(historyTimer);
   }, [hLoading, loadHistory]);
+
+  // Dès qu'un nouveau round apparaît (et que l'historique est prêt), on lance
+  // Prédire et PrédiML une seule fois pour ce round.
+  useEffect(() => {
+    if (!autoPredict || !canPredict || predictionRound == null) return;
+    if (lastAutoRound.current === predictionRound) return;
+    lastAutoRound.current = predictionRound;
+    void runPrediction();
+    void runMlPrediction();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoPredict, canPredict, predictionRound]);
 
   const missingKeys = !apiStatus.groq_set || !apiStatus.gemini_set;
 
@@ -1682,8 +1714,33 @@ export function DashboardModule() {
               </Button>
             </div>
             <p className="text-center text-[10px] text-white/35">
-              Prédire : Elo + Poisson + cotes · PrédiML : modèle appris sur l&apos;archive
+              Prédire : cotes + Elo/Poisson · PrédiML : modèle appris sur l&apos;archive
             </p>
+            <button
+              type="button"
+              onClick={toggleAutoPredict}
+              role="switch"
+              aria-checked={autoPredict}
+              className="flex w-full items-center justify-between gap-3 rounded-xl border border-border bg-white/[0.04] px-3 py-2 text-left"
+            >
+              <span className="text-[11px] text-white/70">
+                Prédire automatiquement à chaque nouveau round
+                <span className="block text-[10px] text-white/40">
+                  {autoPredict ? "Activé : les picks se mettent à jour tout seuls" : "Désactivé : lancez les boutons à la main"}
+                </span>
+              </span>
+              <span
+                className={`relative h-6 w-11 shrink-0 rounded-full transition-colors ${
+                  autoPredict ? "bg-accent-green" : "bg-white/20"
+                }`}
+              >
+                <span
+                  className={`absolute top-0.5 h-5 w-5 rounded-full bg-white transition-all ${
+                    autoPredict ? "left-[22px]" : "left-0.5"
+                  }`}
+                />
+              </span>
+            </button>
             {pError && <StatusBadge status="error" message={pError} />}
             {mlError && <StatusBadge status="error" message={mlError} />}
           </div>

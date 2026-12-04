@@ -1,0 +1,43 @@
+name: Archive VFL season data
+
+# Collecte en continu : chaque run boucle ~5h50 (une passe toutes les 40 s),
+# puis le run suivant (en attente grace a `concurrency`) prend le relais.
+# Le cron sert surtout a relancer la chaine si elle s'est interrompue.
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: archive-vfl-season-data
+  cancel-in-progress: false
+
+jobs:
+  archive:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: scripts/collector/package-lock.json
+
+      - name: Install collector dependencies
+        run: npm ci --prefix scripts/collector
+
+      - name: Collect fixtures, odds, and results (loop 5h50)
+        # `timeout` coupe la boucle proprement (code 124 = fin normale).
+        run: timeout 21000 npm run collect --prefix scripts/collector || [ $? -eq 124 ]
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          VFL_PARENT_CATEGORY_ID: "8035"
+          RETENTION_DAYS: "60"
+          COLLECT_LOOP_SECONDS: "40"

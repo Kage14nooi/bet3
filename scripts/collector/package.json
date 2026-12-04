@@ -1,0 +1,13 @@
+{
+  "name": "vfl-season-collector",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "collect": "node collect-vfl-season.mjs",
+    "collect:loop": "node --env-file=../../.env.local collect-vfl-season.mjs"
+  },
+  "dependencies": {
+    "@neondatabase/serverless": "1.2.2",
+    "my-v0-project": "file:../.."
+  }
+}

@@ -74,6 +74,8 @@ interface PRow {
   aSurp: string;
   hClimb: number | null; // places gagnees (+) ou perdues (-) au classement sur les 5 derniers rounds
   aClimb: number | null;
+  inst5: number | null; // instabilite des favoris sur les 5 derniers rounds (z ; > 0 = favoris en difficulte)
+  goals5: number | null; // ecart de buts des 5 derniers rounds vs la saison (z ; > 0 = explosion)
 }
 
 type Pick =
@@ -138,6 +140,8 @@ function buildRows(matches: PlayedMatch[]): PRow[] {
       aSurp: "",
       hClimb: null,
       aClimb: null,
+      inst5: null,
+      goals5: null,
     } as PRow;
   });
 
@@ -166,9 +170,27 @@ function buildRows(matches: PlayedMatch[]): PRow[] {
   const tables = new Map<string, Map<string, Acc>>(); // classement courant de chaque saison
   const lastSurprise = new Map<string, string>();
   const rankHist = new Map<string, number[]>(); // place de chaque equipe round apres round (par saison)
+  const phaseStats = new Map<string, { failures: number; expected: number; variance: number; n: number; goals: number; matches: number }[]>();
   for (const g of groups) {
     // Classement de la saison AVANT ce round (aucune info du futur).
     const season = g[0].m.season ?? "s0";
+    // Phase des 5 derniers rounds de la saison (instabilite des favoris, buts), avant ce round.
+    const phaseZ: { inst: number | null; goals: number | null } = { inst: null, goals: null };
+    {
+      const hist = phaseStats.get(season) ?? [];
+      const last5 = hist.slice(-5);
+      if (last5.length >= 3) {
+        const fails = last5.reduce((a, s) => a + s.failures, 0);
+        const exp = last5.reduce((a, s) => a + s.expected, 0);
+        const vr = last5.reduce((a, s) => a + s.variance, 0);
+        if (vr > 0) phaseZ.inst = (fails - exp) / Math.sqrt(vr);
+        const allGoals = hist.reduce((a, s) => a + s.goals, 0);
+        const allMatches = hist.reduce((a, s) => a + s.matches, 0);
+        const g5 = last5.reduce((a, s) => a + s.goals, 0);
+        const m5 = last5.reduce((a, s) => a + s.matches, 0);
+        if (allMatches > m5 && m5 > 0) phaseZ.goals = (g5 / m5 - allGoals / allMatches) / (1.75 / Math.sqrt(m5));
+      }
+    }
     const tbl = tables.get(season) ?? new Map<string, Acc>();
     tables.set(season, tbl);
     const ranks = new Map(rankTeams(tbl).map((team, i) => [team, i + 1] as const));
@@ -187,6 +209,8 @@ function buildRows(matches: PlayedMatch[]): PRow[] {
       r.aSurp = lastSurprise.get(r.m.away) ?? "";
       r.hClimb = climb(r.m.home);
       r.aClimb = climb(r.m.away);
+      r.inst5 = phaseZ.inst;
+      r.goals5 = phaseZ.goals;
       r.hRank = ranks.get(r.m.home) ?? null;
       r.aRank = ranks.get(r.m.away) ?? null;
       r.hGames = tbl.get(r.m.home)?.played ?? 0;
@@ -223,6 +247,23 @@ function buildRows(matches: PlayedMatch[]): PRow[] {
         lastSurprise.set(r.m.home, "");
         lastSurprise.set(r.m.away, "");
       }
+    }
+    // Phase : statistiques de ce round (favoris en echec, buts) pour les fenetres de 5 rounds.
+    {
+      let failures = 0, expected = 0, variance = 0, n = 0, goals = 0;
+      for (const r of g) {
+        goals += r.total;
+        if (!r.p) continue;
+        const fav = r.p.indexOf(Math.max(...r.p));
+        if (fav === 1) continue;
+        n++;
+        expected += 1 - r.p[fav];
+        variance += r.p[fav] * (1 - r.p[fav]);
+        if (r.res !== fav) failures++;
+      }
+      const list = phaseStats.get(season) ?? [];
+      list.push({ failures, expected, variance, n, goals, matches: g.length });
+      phaseStats.set(season, list);
     }
   }
   return rows;
@@ -531,6 +572,38 @@ function buildHypotheses(rows: PRow[]): Hyp[] {
     label: "Les deux équipes viennent de faire nul : match à 5 buts ou plus",
     kind: "binary",
     pick: (r) => (r.hSeq.endsWith("D") && r.aSeq.endsWith("D") ? { event: r.total >= 5, p: baseTot5b } : null),
+  });
+
+  // 5g) Phases du jeu : apres 5 rounds "instables" (les favoris perdent ou font nul plus que prevu) ou en
+  //     "explosion" de buts, que se passe-t-il ensuite ? (fenetre glissante de 5 rounds)
+  const favWin = (r: PRow): Pick => {
+    if (!r.p || !r.odds) return null;
+    const fav = r.p.indexOf(Math.max(...r.p));
+    return fav === 1 ? null : { event: r.res === fav, p: r.p[fav], odds: r.odds[fav] };
+  };
+  hyps.push({
+    family: "Phases",
+    label: "Le favori gagne après 5 rounds instables (favoris en difficulté)",
+    kind: "binary",
+    pick: (r) => (r.inst5 !== null && r.inst5 >= 1 ? favWin(r) : null),
+  });
+  hyps.push({
+    family: "Phases",
+    label: "Le favori gagne après 5 rounds où les favoris ont été très solides",
+    kind: "binary",
+    pick: (r) => (r.inst5 !== null && r.inst5 <= -1 ? favWin(r) : null),
+  });
+  hyps.push({
+    family: "Phases",
+    label: "Buts après 5 rounds en explosion de buts",
+    kind: "mean",
+    pick: (r) => (r.goals5 !== null && r.goals5 >= 1 ? { value: r.total } : null),
+  });
+  hyps.push({
+    family: "Phases",
+    label: "Buts après 5 rounds en restriction de buts",
+    kind: "mean",
+    pick: (r) => (r.goals5 !== null && r.goals5 <= -1 ? { value: r.total } : null),
   });
 
   // 6) Scores et totaux : frequence reelle vs loi de Poisson (hors marche : sans cote)

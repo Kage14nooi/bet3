@@ -1,5 +1,8 @@
 import { Card, CardTitle } from "@/components/ui/Card";
+import { GapLine, SchemaChips, hitsFor } from "@/components/modules/MatchSchemas";
 import type { MlFixturePrediction } from "@/lib/ml/core";
+import type { FixtureAlertHit } from "@/lib/ml/patterns";
+import type { DrawLead } from "@/lib/ml/drawLead";
 
 export interface MlPredictionResult {
   generatedAt: string;
@@ -21,7 +24,7 @@ export interface MlPredictionResult {
 const labels = { home: "1", draw: "X", away: "2" } as const;
 const pct = (v: number) => `${(v * 100).toFixed(0)}%`;
 
-function Row({ p }: { p: MlFixturePrediction }) {
+function Row({ p, hits, lead }: { p: MlFixturePrediction; hits: FixtureAlertHit[]; lead?: DrawLead | null }) {
   if (!p.mlProbabilities || !p.pick) {
     return (
       <article className="rounded-xl border border-white/[0.1] bg-gradient-to-br from-accent-violet/[0.12] to-white/[0.02] p-3.5">
@@ -59,11 +62,22 @@ function Row({ p }: { p: MlFixturePrediction }) {
           </p>
         </div>
       </div>
+      <GapLine odds={p.odds} lead={lead} />
+      <SchemaChips hits={hits} />
     </article>
   );
 }
 
-export function PredictionMlCard({ result }: { result: MlPredictionResult }) {
+export function PredictionMlCard({
+  result,
+  hits,
+  lead,
+}: {
+  result: MlPredictionResult;
+  /** Schémas / opportunités repérés par l'étude pour les matchs de ce round. */
+  hits?: FixtureAlertHit[];
+  lead?: DrawLead | null;
+}) {
   const { model } = result;
   const sorted = [...result.predictions].sort(
     (a, b) =>
@@ -100,7 +114,7 @@ export function PredictionMlCard({ result }: { result: MlPredictionResult }) {
 
       <div className="space-y-2.5">
         {sorted.map((p) => (
-          <Row key={p.matchId} p={p} />
+          <Row key={p.matchId} p={p} hits={hitsFor(hits, p.home, p.away)} lead={lead} />
         ))}
       </div>
     </Card>

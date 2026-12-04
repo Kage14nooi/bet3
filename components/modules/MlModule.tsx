@@ -159,6 +159,220 @@ export function MlModule() {
         );
       })()}
 
+      {r.drawLead && (
+        <Card className="border-accent-amber/40">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <CardTitle className="mb-0">🎯 Piste : jeu égal → nul</CardTitle>
+            <span
+              className={`rounded-full px-2.5 py-1 text-[10px] font-bold ${
+                r.drawLead.status === "confirmé" ? "bg-accent-green/25 text-accent-green" : "bg-accent-amber/25 text-accent-amber"
+              }`}
+            >
+              {r.drawLead.status === "confirmé" ? "✅ CONFIRMÉE" : "👀 À SURVEILLER"}
+            </span>
+          </div>
+          <p className="mt-2 text-xs leading-relaxed text-white/65">
+            Quand les cotes 1 et 2 diffèrent de moins de {r.drawLead.gapPts} points (deux équipes au même niveau), le match nul sort plus
+            souvent que ne l&apos;annoncent les cotes.
+          </p>
+
+          <div className="mt-3 grid grid-cols-3 gap-2 text-center">
+            <div className="rounded-xl border border-accent-amber/40 bg-accent-amber/10 p-3">
+              <p className="font-display text-3xl leading-none text-accent-amber">{r.drawLead.observedPct.toFixed(1)}%</p>
+              <p className="mt-1 text-[9px] uppercase tracking-wide text-white/50">nuls observés</p>
+            </div>
+            <div className="rounded-xl border border-white/15 bg-white/[0.04] p-3">
+              <p className="font-display text-3xl leading-none text-white">{r.drawLead.expectedPct.toFixed(1)}%</p>
+              <p className="mt-1 text-[9px] uppercase tracking-wide text-white/50">annoncé par les cotes</p>
+            </div>
+            <div className="rounded-xl border border-accent-green/40 bg-accent-green/10 p-3">
+              <p className="font-display text-3xl leading-none text-accent-green">
+                {r.drawLead.roiPct > 0 ? "+" : ""}
+                {r.drawLead.roiPct.toFixed(0)}%
+              </p>
+              <p className="mt-1 text-[9px] uppercase tracking-wide text-white/50">rendement observé</p>
+            </div>
+          </div>
+          <p className="mt-2 font-mono text-[10px] leading-relaxed text-white/50">
+            {r.drawLead.draws} nuls sur {r.drawLead.n} matchs · intervalle à 95 % : {r.drawLead.ci95Pct[0].toFixed(0)}% à{" "}
+            {r.drawLead.ci95Pct[1].toFixed(0)}% · cote moyenne du nul {r.drawLead.avgDrawOdds.toFixed(2)} → il faut{" "}
+            {r.drawLead.breakEvenPct.toFixed(0)}% de nuls pour ne pas perdre d&apos;argent
+          </p>
+
+          <div className="mt-4">
+            <p className="mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-white/45">
+              Plus les équipes sont proches, plus le nul sort (nuls observés / annoncés)
+            </p>
+            <div className="space-y-1.5">
+              {r.drawLead.bins.map((b) => (
+                <div key={b.label} className="grid grid-cols-[7.2rem_1fr_auto] items-center gap-2 text-[10px]">
+                  <span className="text-white/60">{b.label}</span>
+                  <div className="relative h-2.5 overflow-hidden rounded-full bg-white/[0.07]">
+                    <div className="absolute inset-y-0 left-0 rounded-full bg-white/25" style={{ width: `${Math.min(100, b.expectedPct * 2)}%` }} />
+                    <div
+                      className={`absolute left-0 rounded-full ${b.observedPct > b.expectedPct + 3 ? "bg-accent-amber" : b.observedPct < b.expectedPct - 3 ? "bg-accent-blue" : "bg-white/60"}`}
+                      style={{ width: `${Math.min(100, b.observedPct * 2)}%`, height: "50%", top: "25%" }}
+                    />
+                  </div>
+                  <span className="whitespace-nowrap font-mono text-white/70">
+                    {b.observedPct.toFixed(0)}% / {b.expectedPct.toFixed(0)}% <span className="text-white/35">({b.n})</span>
+                  </span>
+                </div>
+              ))}
+            </div>
+            <p className="mt-1.5 text-[9px] leading-snug text-white/35">
+              barre claire : annoncé par les cotes · barre colorée : observé (orange = plus de nuls que prévu, bleu = moins). Les cotes du
+              nul bougent peu avec l&apos;écart, alors que les nuls réels, eux, en dépendent beaucoup.
+            </p>
+          </div>
+
+          <div className="mt-3 grid grid-cols-2 gap-2 text-[11px]">
+            <div className="rounded-lg bg-white/[0.04] px-3 py-2">
+              <p className="text-[9px] uppercase tracking-wide text-white/40">Par saison</p>
+              {r.drawLead.bySeason
+                .filter((s) => s.n >= 10)
+                .map((s) => (
+                  <p key={s.season} className="font-mono text-white/70">
+                    {s.observedPct.toFixed(0)}% <span className="text-white/35">vs {s.expectedPct.toFixed(0)}% ({s.n})</span>
+                  </p>
+                ))}
+            </div>
+            <div className="rounded-lg bg-white/[0.04] px-3 py-2">
+              <p className="text-[9px] uppercase tracking-wide text-white/40">Depuis la découverte (hors échantillon)</p>
+              <p className="font-mono text-white/80">
+                {r.drawLead.sinceDiscovery.observedPct.toFixed(0)}%{" "}
+                <span className="text-white/35">
+                  vs {r.drawLead.sinceDiscovery.expectedPct.toFixed(0)}% ({r.drawLead.sinceDiscovery.n} cas)
+                </span>
+              </p>
+              {r.drawLead.sinceDiscovery.roiPct != null && (
+                <p className="font-mono text-[10px] text-white/50">
+                  rendement {r.drawLead.sinceDiscovery.roiPct > 0 ? "+" : ""}
+                  {r.drawLead.sinceDiscovery.roiPct.toFixed(0)}%
+                </p>
+              )}
+            </div>
+          </div>
+
+          <div className="mt-3">
+            <div className="mb-1 flex items-center justify-between text-[11px]">
+              <span className="text-white/60">Progression vers la confirmation</span>
+              <span className="font-mono text-white">
+                {r.drawLead.n}/{r.drawLead.confirmation.matchesNeeded} cas
+              </span>
+            </div>
+            <div className="h-2.5 w-full overflow-hidden rounded-full bg-white/[0.1]">
+              <div
+                className="h-full rounded-full bg-gradient-to-r from-accent-amber to-accent-green"
+                style={{ width: `${Math.min(100, (r.drawLead.n / r.drawLead.confirmation.matchesNeeded) * 100)}%` }}
+              />
+            </div>
+            <p className="mt-1.5 text-[10px] leading-relaxed text-white/45">
+              Environ {r.drawLead.confirmation.casesPerHour.toFixed(0)} cas par heure
+              {r.drawLead.confirmation.hoursLeft != null && r.drawLead.confirmation.hoursLeft > 0
+                ? ` : il manque ${r.drawLead.confirmation.matchesLeft} cas, soit environ ${Math.ceil(r.drawLead.confirmation.hoursLeft)} h de collecte`
+                : ""}
+              . La rigueur exigée (z de {r.drawLead.confirmation.requiredZ.toFixed(1)}) tient compte des {" "}
+              ~200 hypothèses testées.
+            </p>
+          </div>
+
+          <p className="mt-3 rounded-lg border border-accent-amber/25 bg-accent-amber/[0.06] px-3 py-2 text-[10px] leading-relaxed text-accent-amber/90">
+            Piste repérée après coup parmi de nombreux tests : elle n&apos;est pas prouvée. Ne rien miser dessus tant que le statut n&apos;est
+            pas « confirmée ». Même alors, la marge du bookmaker et la variance (un nul sort 1 fois sur 3) restent là.
+          </p>
+        </Card>
+      )}
+
+      {r.phase && (
+        <Card className="border-accent-pink/30">
+          <CardTitle>🌡️ Phase du jeu</CardTitle>
+          <div className="grid grid-cols-2 gap-2.5">
+            {(() => {
+              const p = r.phase!;
+              const inst = p.instability;
+              const instTone =
+                inst.label === "instable"
+                  ? "border-accent-pink/50 bg-accent-pink/10 text-accent-pink"
+                  : inst.label === "favoris solides"
+                    ? "border-accent-green/50 bg-accent-green/10 text-accent-green"
+                    : "border-white/15 bg-white/[0.04] text-white";
+              const goalTone =
+                p.goals.label === "explosion"
+                  ? "border-accent-amber/50 bg-accent-amber/10 text-accent-amber"
+                  : p.goals.label === "restriction"
+                    ? "border-accent-blue/50 bg-accent-blue/10 text-accent-blue"
+                    : "border-white/15 bg-white/[0.04] text-white";
+              return (
+                <>
+                  <div className={`rounded-xl border p-3 ${instTone}`}>
+                    <p className="text-[10px] uppercase tracking-wide text-white/55">Favoris</p>
+                    <p className="mt-1 font-display text-2xl capitalize leading-none">{inst.label}</p>
+                    <p className="mt-1.5 text-[10px] leading-snug text-white/50">
+                      {inst.failures} favoris sans victoire (nul ou défaite) sur {inst.matches}, {inst.expected.toFixed(1)} attendus
+                    </p>
+                  </div>
+                  <div className={`rounded-xl border p-3 ${goalTone}`}>
+                    <p className="text-[10px] uppercase tracking-wide text-white/55">Buts</p>
+                    <p className="mt-1 font-display text-2xl capitalize leading-none">{p.goals.label}</p>
+                    <p className="mt-1.5 text-[10px] leading-snug text-white/50">
+                      {p.goals.last5.toFixed(2)} buts par match sur 5 rounds, {p.goals.seasonAvg.toFixed(2)} sur la saison
+                    </p>
+                  </div>
+                </>
+              );
+            })()}
+          </div>
+
+          <div className="mt-3">
+            <p className="mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-white/45">
+              12 derniers rounds · buts (barres) et favoris en échec
+            </p>
+            <div className="flex items-end gap-1">
+              {r.phase.history.map((h) => (
+                <div key={h.round} className="flex flex-1 flex-col items-center gap-1" title={`Round ${h.round} : ${h.avgGoals.toFixed(1)} buts, favoris en échec ${h.failRatePct.toFixed(0)}% (attendu ${h.expectedFailPct.toFixed(0)}%)`}>
+                  <span
+                    className={`text-[8px] font-bold ${h.failRatePct - h.expectedFailPct >= 15 ? "text-accent-pink" : h.failRatePct - h.expectedFailPct <= -15 ? "text-accent-green" : "text-white/30"}`}
+                  >
+                    {h.failRatePct.toFixed(0)}
+                  </span>
+                  <div
+                    className={`w-full rounded-t ${h.avgGoals >= r.phase!.goals.seasonAvg + 0.5 ? "bg-accent-amber/80" : h.avgGoals <= r.phase!.goals.seasonAvg - 0.5 ? "bg-accent-blue/70" : "bg-white/25"}`}
+                    style={{ height: `${Math.max(6, (h.avgGoals / 5) * 56)}px` }}
+                  />
+                  <span className="font-mono text-[8px] text-white/35">{h.round}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {r.phase.recentUpsets.length > 0 && (
+            <div className="mt-3">
+              <p className="mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-white/45">
+                Derniers coups de théâtre (favori à 60 % ou plus qui ne gagne pas)
+              </p>
+              <ul className="space-y-1 text-[11px]">
+                {r.phase.recentUpsets.slice(0, 5).map((u) => (
+                  <li key={u.round + u.home + u.away} className="flex items-center justify-between gap-2 rounded-lg bg-white/[0.04] px-3 py-1.5">
+                    <span className="truncate text-white/85">
+                      {u.home} {u.score} {u.away}
+                    </span>
+                    <span className="shrink-0 font-mono text-[10px] text-accent-pink">
+                      {u.favourite} ({u.favouriteProbPct}%) · {u.outcome}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          <p className="mt-3 text-[10px] leading-relaxed text-white/40">
+            Indicateur descriptif sur les 5 derniers rounds. Le détecteur vérifie à chaque passage si une phase « instable » ou en
+            « explosion » annonce vraiment quelque chose pour les rounds suivants (famille « Phases ») : pour l&apos;instant, rien de confirmé.
+          </p>
+        </Card>
+      )}
+
       <Card className="border-accent-violet/30">
         <CardTitle>Comment il apprend, tout seul</CardTitle>
         <ol className="space-y-2 text-xs text-white/70">

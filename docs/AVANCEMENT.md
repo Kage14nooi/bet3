@@ -8,6 +8,40 @@ Derniere mise a jour : 2026-12-04
 
 
 ## Faits mesures (a ne pas contredire sans nouvelle mesure)
+- **Zones d'ecart de cotes (`DrawLead.zones`, `components/modules/MatchSchemas.tsx`, 2026-12-04)** : profil de
+  chaque zone d'ecart |p1 - p2| (1 850 matchs) : 0-3 pts : favori 24 % (annonce 37 %), nul 38 % (27 %), +-1 but
+  76 % ; 3-6 : favori 39 %, nul 32 % (26 %), +-1 but 66 % ; 6-10 : 46 % / 26 % / 72 % ; 10-15 : favori 52 % (43 %),
+  nul 19 % (26 %), +-1 but 57 % ; 15-25 : 52 % (47 %) / 23 % / 63 % ; 25-40 : 57 % (54 %) / 25 % / 60 % ;
+  40 pts ou plus : favori 70 % (69 %) = zone STABLE. "Serre" = >= 62 % des matchs a +-1 but ; "stable" = favori
+  >= 65 %. Affiche dans CHAQUE bloc de match (Predire, PrediML, /radar) avec les pastilles de schemas.
+  Constat a surveiller (non teste par le detecteur) : zone 10-15 pts, favori 52 % vs 43 % annonce (n=120).
+- **Piste "jeu egal -> nul" approfondie (`lib/ml/drawLead.ts`, 2026-12-04)** : ecart de cotes 1/2 < 6 pts : nuls
+  35,3 % vs 26,5 % annonce (53/150, IC95 28 a 43 %, z 2,45), cote moy. du nul 3,58 -> seuil de gain 27,9 %, rendement
+  +26 %. Dose-reponse monotone : ecart < 3 pts 39,7 % (n=68), 3-6 pts 31,7 %, 6-10 pts 26,7 % (= annonce),
+  10-15 pts 19,7 % vs 26,1 %, 15-25 pts 23,2 % vs 25,5 % ; les cotes du nul restent ~26 % quel que soit l'ecart
+  (< 25 pts) alors que les nuls reels en dependent. Par saison : 33, 38, 39, 36 % (4 saisons de suite). Depuis la
+  decouverte (hors echantillon) : 12/35 = 34,3 % vs 26,4 %, rendement +19 %. Test en avant : 7/23 = 30 %.
+  Pas confirmee : trouvee apres coup parmi 206 tests, z requis 3,49 apres correction ; ~660 cas necessaires, soit
+  ~19 h de collecte. Borne basse de l'IC (28 %) ~ seuil de gain (27,9 %). Affichee sur `/ml` (carte "Piste : jeu
+  egal -> nul", progression vers la confirmation) et sur `/radar` (pourcentage observe de nuls dans la zone
+  d'ecart de chaque match + pastille).
+- **Test en avant complet (saison 179014, 27 rounds / 270 matchs, predictions 6 a 38 s avant le depart)** :
+  Predire 61 %, PrediML 61 %, favori 63 %, consensus 62 % ; picks surs 67/95 (71 %) ; total exact 24 % ;
+  score exact 9 %. Schemas verifies apres coup : Everton 2,15 buts/match (ref. 2,95, 27 matchs) et Spurs
+  3,44 (confirmes), jeu egal -> nul 7/23 (30 % vs 27 % attendu, +7 %), "equipe a l'exterieur sur 2 victoires
+  gagne" 33 % vs 38 % attendu (sous le marche, comme annonce), "a l'exterieur apres une defaite -> 3 buts"
+  sans effet. `scripts/forward-eval.ts <dossier>` refait ce bilan.
+- **Phase du jeu (`lib/ml/phases.ts`)** : sur les 5 derniers rounds, favoris "instables" (nul ou defaite plus
+  que prevu), "explosion" / "restriction" de buts, derniers coups de theatre ; carte "Phase du jeu" sur
+  `/ml` ; famille "Phases" ajoutee au detecteur (206 hypotheses). Apres 5 rounds instables les favoris
+  gagnent 70 % vs 56 % attendu (n=50, z 2,0 : a surveiller, non confirme). Jeu egal -> nul : 35,8 % vs
+  26,5 % sur 148 matchs (z 2,56, stable depuis 115 matchs), toujours "a surveiller".
+- **Pages Classement et Resultats** : `/classement` (route `/api/ranking`, source `.../instantleagues/8035/ranking`,
+  copie du classement Bet261 : points, places, historique des 5 derniers matchs, le plus recent a gauche,
+  rafraichi toutes les 10 s) et `/resultats` (route `/api/results`, scores, mi-temps, minutes des buts).
+  **Limite de l'API** : un round n'est publie qu'une fois termine (~88 s apres le depart, score final complet) ;
+  pas de score minute par minute. La page affiche donc le round en cours (equipes, "– : –", compte a rebours).
+  Menu du bas : 4 onglets (Predictions, Resultats, Classement, ML ; libelle de l'onglet actif seulement sur mobile).
 - **Page `/radar` (nouvelle, 2026-12-04)** : PrediML + cas de figure, match par match, sur le round a
   venir ; se recalcule seule a chaque nouveau round. `app/api/alerts/upcoming` applique les alertes de
   l'etude aux matchs a venir (`alertsForFixtures` dans `lib/ml/patterns.ts`, memes regles que l'etude,

@@ -5,6 +5,8 @@ import { Card, CardTitle } from "@/components/ui/Card";
 import { RoundCountdown } from "@/components/modules/RoundCountdown";
 import type { MlPredictionResult } from "@/components/modules/PredictionMlCard";
 import type { FixtureAlertHit } from "@/lib/ml/patterns";
+import type { DrawLead } from "@/lib/ml/drawLead";
+import { GapLine } from "@/components/modules/MatchSchemas";
 
 interface Fixture {
   matchId: number;
@@ -44,7 +46,12 @@ function strength(prob: number, agrees: boolean) {
 }
 
 /** Libellé court d'un schéma pour la pastille (le détail complet est dans le dépliant). */
+function statText(h: FixtureAlertHit): string {
+  return h.unit === "%" ? `${h.observed.toFixed(0)}% vs ${h.expected.toFixed(0)}%` : `${h.observed.toFixed(1)} vs ${h.expected.toFixed(1)} buts`;
+}
+
 function shortLabel(h: FixtureAlertHit): string {
+  if (h.family === "Jeu égal" && /match nul/.test(h.label)) return "Jeu égal → nul";
   const text = h.label
     .replace(/^Équipe /, "")
     .replace(/ : gagne$/, "")
@@ -61,6 +68,23 @@ export function RadarModule() {
   const [refreshing, setRefreshing] = useState(false);
   const [updatedAt, setUpdatedAt] = useState<Date | null>(null);
   const analysedRound = useRef<number | null>(null);
+
+  // Piste "jeu égal → nul" : taux de nuls observé dans la zone d'écart de cotes de chaque match.
+  const [lead, setLead] = useState<DrawLead | null>(null);
+  useEffect(() => {
+    let active = true;
+    const load = () =>
+      fetch("/api/ml", { cache: "no-store" })
+        .then((r) => r.json())
+        .then((j) => active && setLead(j?.latest?.result?.drawLead ?? null))
+        .catch(() => {});
+    void load();
+    const id = setInterval(load, 120_000);
+    return () => {
+      active = false;
+      clearInterval(id);
+    };
+  }, []);
 
   const analyse = useCallback(async (list: Fixture[]) => {
     setBusy(true);
@@ -287,6 +311,7 @@ export function RadarModule() {
                           </span>
                         ))}
                       </div>
+                      <GapLine odds={f.odds} lead={lead} />
                     </div>
                     {pick && prob != null && st && (
                       <div className="shrink-0 text-right">
@@ -312,7 +337,7 @@ export function RadarModule() {
                           key={h.family + h.label}
                           className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[10px] font-semibold ${LEVEL[h.level].chip}`}
                         >
-                          {LEVEL[h.level].emoji} {shortLabel(h)}
+                          {LEVEL[h.level].emoji} {shortLabel(h)} · {statText(h)}
                           <span className="opacity-70">{h.observed >= h.expected ? "▲" : "▼"}</span>
                         </span>
                       ))}

@@ -7,6 +7,8 @@
 import { scanPatterns, type PatternReport } from "./patterns";
 import { analyzeSeasons, type SeasonReport } from "./seasons";
 import { buildTrack, type TrackReport } from "./track";
+import { analyzePhase, type PhaseReport } from "./phases";
+import { analyzeDrawLead, type DrawLead } from "./drawLead";
 
 export interface PlayedMatch {
   t: number; // heure du round (ms)
@@ -64,6 +66,8 @@ export interface StudyResult {
   patterns?: PatternReport | null; // chasse aux schemas exploitables (voir patterns.ts)
   seasons?: SeasonReport | null; // les effets d'equipe durent-ils ? (voir seasons.ts)
   track?: TrackReport | null; // suivi reel hors echantillon (voir track.ts)
+  phase?: PhaseReport | null; // phase du jeu : stable, instable, explosion de buts (voir phases.ts)
+  drawLead?: DrawLead | null; // piste "jeu egal -> nul" (voir drawLead.ts)
   featureAblation?: { name: string; accuracy: number; logLoss: number; n: number }[];
   redundantPairs?: { a: string; b: string; corr: number }[];
   validated: boolean;
@@ -538,6 +542,8 @@ export function runStudy(matches: PlayedMatch[], minTrainOverride?: number): Stu
     accuracyMarginPts: n ? 196 * Math.sqrt(0.25 / n) : 0,
     patterns: scanPatterns(matches),
     seasons: analyzeSeasons(matches),
+    phase: analyzePhase(matches),
+    drawLead: analyzeDrawLead(matches),
     track: (() => {
       try {
         return buildTrack(matches);

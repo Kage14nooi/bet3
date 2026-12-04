@@ -1,4 +1,7 @@
 import { Card, CardTitle } from "@/components/ui/Card";
+import { GapLine, SchemaChips, SchemaDetails, hitsFor } from "@/components/modules/MatchSchemas";
+import type { FixtureAlertHit } from "@/lib/ml/patterns";
+import type { DrawLead } from "@/lib/ml/drawLead";
 import type {
   OneXTwoPrediction,
   OneXTwoPredictionResult,
@@ -52,7 +55,15 @@ const OUTCOME_TONE: Record<PredictedWinner, { bg: string }> = {
   away: { bg: "bg-accent-blue" },
 };
 
-function MatchPrediction({ prediction }: { prediction: OneXTwoPrediction }) {
+function MatchPrediction({
+  prediction,
+  hits,
+  lead,
+}: {
+  prediction: OneXTwoPrediction;
+  hits: FixtureAlertHit[];
+  lead?: DrawLead | null;
+}) {
   const pick = prediction.predictedWinner;
   const pickProbability = prediction.modelProbabilities[pick];
   const pickOdds = prediction.odds[pick];
@@ -113,6 +124,10 @@ function MatchPrediction({ prediction }: { prediction: OneXTwoPrediction }) {
           </span>
         </div>
       </div>
+
+      {/* ── Schémas / opportunités suivis par ce match, et zone d'écart de cotes ── */}
+      <GapLine odds={prediction.odds} lead={lead} />
+      <SchemaChips hits={hits} />
 
       {/* ── Détails (repliés) ── */}
       <details className="group mt-3">
@@ -266,6 +281,8 @@ function MatchPrediction({ prediction }: { prediction: OneXTwoPrediction }) {
             ))}
           </div>
 
+          <SchemaDetails hits={hits} />
+
           {prediction.dataWarnings.length > 0 && (
             <ul className="space-y-1 border-t border-white/[0.06] pt-2 text-[9px] leading-relaxed text-white/35">
               {prediction.dataWarnings.map((warning) => (
@@ -284,8 +301,13 @@ function MatchPrediction({ prediction }: { prediction: OneXTwoPrediction }) {
 
 export function Prediction1X2Card({
   result,
+  hits,
+  lead,
 }: {
   result: OneXTwoPredictionResult;
+  /** Schémas / opportunités repérés par l'étude pour les matchs de ce round. */
+  hits?: FixtureAlertHit[];
+  lead?: DrawLead | null;
 }) {
   if (!result.predictions.length) return null;
   const sortedPredictions = [...result.predictions].sort((left, right) => {
@@ -311,6 +333,8 @@ export function Prediction1X2Card({
           <MatchPrediction
             key={`${prediction.home}-${prediction.away}`}
             prediction={prediction}
+            hits={hitsFor(hits, prediction.home, prediction.away)}
+            lead={lead}
           />
         ))}
       </div>

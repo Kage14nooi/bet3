@@ -9,12 +9,28 @@ const tabs = [
   {
     href: "/dashboard",
     label: "Prédictions",
+    short: "Prédictions",
     icon: "🔮",
     active: "bg-accent-green/20 text-accent-green",
   },
   {
+    href: "/resultats",
+    label: "Résultats",
+    short: "Résultats",
+    icon: "⚽",
+    active: "bg-accent-blue/20 text-accent-blue",
+  },
+  {
+    href: "/classement",
+    label: "Classement",
+    short: "Classement",
+    icon: "🏆",
+    active: "bg-accent-amber/20 text-accent-amber",
+  },
+  {
     href: "/ml",
     label: "Machine learning",
+    short: "ML",
     icon: "🧠",
     active: "bg-accent-violet/25 text-accent-violet",
   },
@@ -66,13 +82,15 @@ export function BottomNav() {
               key={tab.href}
               href={tab.href}
               aria-current={active ? "page" : undefined}
+              aria-label={tab.label}
               className={cn(
-                "relative flex items-center gap-2 rounded-full px-4 py-2.5 text-xs font-semibold transition-all duration-200",
+                "relative flex items-center gap-1.5 rounded-full px-3 py-2.5 text-xs font-semibold transition-all duration-200 sm:gap-2 sm:px-4",
                 active ? tab.active : "text-white/50 hover:bg-white/[0.06] hover:text-white/80",
               )}
             >
               <span className="text-base leading-none">{tab.icon}</span>
-              <span>{tab.label}</span>
+              <span className={active ? "sm:hidden" : "hidden"}>{tab.short}</span>
+              <span className="hidden sm:inline">{tab.label}</span>
               {tab.href === "/ml" && dot && (
                 <span
                   aria-label={dot === "opportunity" ? "Opportunité détectée" : "Cas à surveiller"}

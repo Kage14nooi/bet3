@@ -471,3 +471,87 @@ export function seasonToFixtures(season: SeasonHistory): Fixture[] {
     ),
   );
 }
+
+// ─── Classement en direct (meme source que le site Bet261) ─────────────────────
+export interface RankingTeam {
+  name: string;
+  points: number;
+  position: number;
+  /** 5 derniers resultats, le plus RECENT en premier. */
+  history: ("Won" | "Draw" | "Lost")[];
+  won: number;
+  lost: number;
+  draw: number;
+}
+
+export async function fetchRanking(parentEventCategoryId = "8035"): Promise<RankingTeam[]> {
+  const res = await fetch(`${SPORTY_BASE_URL}/${parentEventCategoryId}/ranking`, {
+    headers: SPORTY_HEADERS,
+    cache: "no-store",
+  });
+  if (!res.ok) throw new Error(`Impossible de charger le classement (HTTP ${res.status}).`);
+  const data = (await res.json()) as { teams?: RankingTeam[] };
+  return [...(data.teams ?? [])].sort((a, b) => a.position - b.position);
+}
+
+// ─── Résultats par journée (scores, mi-temps, minutes des buts), comme sur Bet261 ──
+export interface ResultMatch {
+  home: string;
+  away: string;
+  homeScore: number;
+  awayScore: number;
+  /** Score a la mi-temps, null si inconnu. */
+  halfTime: [number, number] | null;
+  /** Minutes des buts de chaque equipe. */
+  homeGoals: number[];
+  awayGoals: number[];
+}
+
+export interface ResultRound {
+  roundNumber: number;
+  expectedStart: string;
+  matches: ResultMatch[];
+}
+
+function parsePair(value: unknown): [number, number] | null {
+  const m = /^(\d+):(\d+)$/.exec(String(value ?? ""));
+  return m ? [Number(m[1]), Number(m[2])] : null;
+}
+
+export async function fetchResultRounds(take = 4, parentEventCategoryId = "8035"): Promise<ResultRound[]> {
+  const res = await fetch(`${SPORTY_BASE_URL}/${parentEventCategoryId}/results?skip=0&take=${take}`, {
+    headers: SPORTY_HEADERS,
+    cache: "no-store",
+  });
+  if (!res.ok) throw new Error(`Impossible de charger les resultats (HTTP ${res.status}).`);
+  const data = (await res.json()) as {
+    rounds?: {
+      roundNumber: number;
+      expectedStart: string;
+      matches?: {
+        homeTeam?: { name: string };
+        awayTeam?: { name: string };
+        score?: string;
+        halfTimeScore?: string;
+        goals?: { minute: number; team: string }[];
+      }[];
+    }[];
+  };
+  return (data.rounds ?? []).map((r) => ({
+    roundNumber: r.roundNumber,
+    expectedStart: r.expectedStart,
+    matches: (r.matches ?? []).map((m) => {
+      const score = parsePair(m.score) ?? [0, 0];
+      const goals = m.goals ?? [];
+      return {
+        home: m.homeTeam?.name ?? "—",
+        away: m.awayTeam?.name ?? "—",
+        homeScore: score[0],
+        awayScore: score[1],
+        halfTime: parsePair(m.halfTimeScore),
+        homeGoals: goals.filter((g) => g.team === "Home").map((g) => g.minute).sort((a, b) => a - b),
+        awayGoals: goals.filter((g) => g.team === "Away").map((g) => g.minute).sort((a, b) => a - b),
+      };
+    }),
+  }));
+}

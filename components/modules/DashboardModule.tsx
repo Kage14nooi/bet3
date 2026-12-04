@@ -1165,6 +1165,8 @@ import { AnalysisCard } from "@/components/modules/AnalysisCard";
 import { Prediction1X2Card } from "@/components/modules/Prediction1X2Card";
 import { RoundCountdown } from "@/components/modules/RoundCountdown";
 import { MlTeaser } from "@/components/modules/MlTeaser";
+import type { FixtureAlertHit } from "@/lib/ml/patterns";
+import type { DrawLead } from "@/lib/ml/drawLead";
 import { PicksSpotlight } from "@/components/modules/PicksSpotlight";
 import {
   PredictionMlCard,
@@ -1423,6 +1425,8 @@ export function DashboardModule() {
   const [mlResult, setMlResult] = useState<MlPredictionResult | null>(null);
   const [mlLoading, setMlLoading] = useState(false);
   const [mlError, setMlError] = useState<string | null>(null);
+  const [schemas, setSchemas] = useState<{ round: number; hits: FixtureAlertHit[] } | null>(null);
+  const [lead, setLead] = useState<DrawLead | null>(null);
 
   // Prédiction automatique à chaque nouveau round (activée par défaut, mémorisée).
   const [autoPredict, setAutoPredict] = useState(true);
@@ -1539,6 +1543,40 @@ export function DashboardModule() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [autoPredict, canPredict, predictionRound, refreshTick]);
 
+
+  // Schémas / opportunités suivis par chaque match du round (étude ML) : rechargés à chaque nouveau round
+  // et à chaque clic sur « Actualiser ».
+  useEffect(() => {
+    if (predictionRound == null || !upcomingFixtures.length) return;
+    let active = true;
+    const round = predictionRound;
+    fetch("/api/alerts/upcoming", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        fixtures: upcomingFixtures.map((f) => ({
+          home: f.home,
+          away: f.away,
+          round: f.round,
+          seasonId: f.seasonId,
+          odds: f.odds,
+        })),
+      }),
+    })
+      .then((r) => r.json())
+      .then((j) => {
+        if (active && Array.isArray(j.hits)) setSchemas({ round, hits: j.hits });
+      })
+      .catch(() => {});
+    fetch("/api/ml", { cache: "no-store" })
+      .then((r) => r.json())
+      .then((j) => active && setLead(j?.latest?.result?.drawLead ?? null))
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [predictionRound, refreshTick]);
   // Bouton « Actualiser » : recharge le nouveau round puis relance Prédire et PrédiML tout de suite.
   async function refreshAll() {
     forcePredict.current = true;
@@ -1555,6 +1593,7 @@ export function DashboardModule() {
   const predFresh = predictions1X2 && predictions1X2.day === predictionRound ? predictions1X2 : null;
   const mlFresh = mlResult && mlResult.predictions[0]?.round === predictionRound ? mlResult : null;
   const stale = Boolean((predictions1X2 && !predFresh) || (mlResult && !mlFresh));
+  const schemasFresh = schemas && schemas.round === predictionRound ? schemas.hits : undefined;
 
   const settled = predictionArchive.filter((p) => p.actualOutcome !== null);
   const settledCorrect = settled.filter(
@@ -1784,8 +1823,8 @@ export function DashboardModule() {
         </p>
       )}
       <PicksSpotlight pred={predFresh} ml={mlFresh} />
-      {predFresh && <Prediction1X2Card result={predFresh} />}
-      {mlFresh && <PredictionMlCard result={mlFresh} />}
+      {predFresh && <Prediction1X2Card result={predFresh} hits={schemasFresh} lead={lead} />}
+      {mlFresh && <PredictionMlCard result={mlFresh} hits={schemasFresh} lead={lead} />}
 
       {/* ── Secondaire : repliable ── */}
       <Collapsible title="Fiabilité du modèle" summary={reliabilitySummary} icon="📊" accent="green">

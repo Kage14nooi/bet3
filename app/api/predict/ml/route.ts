@@ -12,6 +12,7 @@ const requestSchema = z.object({
         matchId: z.number().int(),
         round: z.number().int().positive(),
         scheduledAt: z.string(),
+        seasonId: z.string().optional(),
         home: z.string().min(1),
         away: z.string().min(1),
         odds: z.object({
@@ -73,6 +74,8 @@ export async function POST(req: NextRequest) {
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Erreur PrédiML.";
-    return NextResponse.json({ error: message }, { status: 500 });
+    // Ancien modele (moins de variables) : en attente du prochain entrainement.
+    const updating = message.includes("mise a jour");
+    return NextResponse.json({ error: message }, { status: updating ? 422 : 500 });
   }
 }

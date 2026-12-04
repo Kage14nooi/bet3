@@ -8,6 +8,24 @@ Derniere mise a jour : 2026-12-04
 
 
 ## Faits mesures (a ne pas contredire sans nouvelle mesure)
+- **Effets d'equipe par saison (`lib/ml/seasons.ts`, 2026-12-04, 610 matchs, 2 saisons)** :
+  correlation entre equipes (bruit ~ +-0,32) ; **dans la saison** (1re vs 2e moitie) :
+  buts marques 0,69, buts encaisses 0,46, resultats vs cotes -0,09 ; **entre saisons** :
+  buts marques 0,79, encaisses 0,61, resultats vs cotes -0,08. Donc la force
+  offensive/defensive des equipes est un trait REEL et durable (meme d'une saison a
+  l'autre), mais **les cotes 1X2 l'integrent deja** (aucun ecart de resultats
+  persistant). Equipes tres marquees en saison courante : Leeds (attaque -0,83 but/match,
+  z -5), Newcastle (attaque +1,01), Man Blue/London Reds (defense forte).
+  Mesure de l'utilite : un modele de buts par equipe gagne seulement 0,003 (total de
+  buts) a 0,006 (Over 2.5) de log loss vs la moyenne de ligue, et rien sur les
+  >= 5 buts : l'effet est reel mais petit face au hasard d'un match. Piste : le
+  tester contre les cotes Over/Under (marches archives depuis le 2026-12-04).
+- **Variables du modele** (12) : cotes (3), phases (3), forme 5 matchs (2), forme sur
+  toute la saison (2), ecart de la saison vs cotes (2) ; ces 4 dernieres repartent de
+  zero a chaque nouvelle saison (un effet qui disparait est "oublie"). Ablation
+  walk-forward : aucun groupe n'ameliore "cotes seules" (0,956) ; "tout" sur-apprend
+  (1,021) ; forme 5 matchs et forme saison sont redondantes (corr 0,72). Tout est
+  affiche sur `/ml`.
 - **Chasse aux schemas (`lib/ml/patterns.ts`, 2026-12-04)** : l'entrainement teste
   ~107 hypotheses (cotes par tranche, effet de chaque equipe sur victoires et buts,
   numero de round, heure de coup d'envoi, series apres un round riche/pauvre en

@@ -310,6 +310,120 @@ export function MlModule() {
         </Card>
       )}
 
+      {r.seasons && (
+        <Card className="border-accent-blue/30">
+          <CardTitle>📅 Ce qui dure… et ce qui disparaît</CardTitle>
+          <p className="text-xs leading-relaxed text-white/70">{r.seasons.interpretation}</p>
+
+          <div className="mt-3 grid grid-cols-[1fr_auto_auto] gap-x-3 gap-y-1.5 text-[11px]">
+            <span className="text-[10px] uppercase tracking-wider text-white/40">Effet d&apos;équipe</span>
+            <span className="text-[10px] uppercase tracking-wider text-white/40">Dans la saison</span>
+            <span className="text-[10px] uppercase tracking-wider text-white/40">Saison suivante</span>
+            {r.seasons.withinSeason.map((w, i) => {
+              const a = r.seasons!.acrossSeasons[i];
+              const cell = (c: number | null) => (
+                <span
+                  className={`text-right font-mono ${
+                    c == null
+                      ? "text-white/30"
+                      : c > r.seasons!.noiseBound
+                        ? "text-accent-green"
+                        : "text-white/55"
+                  }`}
+                >
+                  {c == null ? "--" : c.toFixed(2)}
+                </span>
+              );
+              return (
+                <div key={w.metric} className="contents">
+                  <span className="text-white/80">{w.metric}</span>
+                  {cell(w.corr)}
+                  {cell(a?.corr ?? null)}
+                </div>
+              );
+            })}
+          </div>
+          <p className="mt-2 text-[10px] text-white/40">
+            Corrélation entre équipes (−1 à 1). Vert = au-dessus du bruit (±
+            {r.seasons.noiseBound.toFixed(2)}) : l&apos;effet dure vraiment.
+          </p>
+
+          {r.seasons.hotTeams.length > 0 && (
+            <div className="mt-4">
+              <p className="mb-1.5 text-[11px] font-semibold text-white/80">
+                Équipes à part cette saison
+              </p>
+              <ul className="space-y-1 text-[11px]">
+                {r.seasons.hotTeams.slice(0, 6).map((h) => (
+                  <li
+                    key={h.team + h.metric}
+                    className="flex items-center justify-between gap-2 rounded-lg bg-white/[0.04] px-3 py-1.5"
+                  >
+                    <span className="text-white/85">
+                      {h.team} <span className="text-white/45">· {h.metric}</span>
+                    </span>
+                    <span
+                      className={`font-mono ${h.value > 0 ? "text-accent-green" : "text-accent-pink"}`}
+                    >
+                      {h.value > 0 ? "+" : ""}
+                      {h.value.toFixed(2)}/match
+                    </span>
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-2 text-[10px] leading-relaxed text-white/40">
+                Valables pour la saison en cours ; le modèle repart de zéro à chaque nouvelle saison et
+                mesure de nouveau.
+              </p>
+            </div>
+          )}
+        </Card>
+      )}
+
+      {r.featureAblation && r.featureAblation.length > 0 && (
+        <Card>
+          <CardTitle>🧪 Quelles variables servent vraiment ?</CardTitle>
+          <div className="space-y-1.5">
+            {r.featureAblation.map((a) => {
+              const best = Math.min(...r.featureAblation!.map((x) => x.logLoss));
+              return (
+                <div
+                  key={a.name}
+                  className="grid grid-cols-[1fr_auto_auto] items-center gap-3 text-[11px]"
+                >
+                  <span className={a.logLoss === best ? "text-accent-green" : "text-white/75"}>
+                    {a.name}
+                  </span>
+                  <span className="font-mono text-white/55">{(a.accuracy * 100).toFixed(0)}%</span>
+                  <span className="font-mono text-white">{a.logLoss.toFixed(3)}</span>
+                </div>
+              );
+            })}
+            <div className="grid grid-cols-[1fr_auto_auto] items-center gap-3 border-t border-white/[0.08] pt-1.5 text-[11px]">
+              <span className="text-white/60">Cotes du marché (référence)</span>
+              <span className="font-mono text-white/55">{(r.market.accuracy * 100).toFixed(0)}%</span>
+              <span className="font-mono text-white">{r.market.logLoss.toFixed(3)}</span>
+            </div>
+          </div>
+          <p className="mt-2 text-[10px] text-white/40">
+            Précision · log loss (plus bas = mieux). Une variable qui n&apos;améliore pas les
+            « cotes seules » est inutile ou redondante.
+          </p>
+          {r.redundantPairs && r.redundantPairs.length > 0 && (
+            <div className="mt-3 rounded-lg border border-accent-amber/25 bg-accent-amber/[0.06] p-3">
+              <p className="text-[11px] font-semibold text-accent-amber">Variables redondantes</p>
+              <ul className="mt-1 space-y-0.5 text-[10px] text-white/60">
+                {r.redundantPairs.slice(0, 4).map((p) => (
+                  <li key={p.a + p.b}>
+                    {p.a} ↔ {p.b} <span className="font-mono text-white/45">({p.corr.toFixed(2)})</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </Card>
+      )}
+
       <Card>
         <CardTitle>Les cotes disent-elles vrai ?</CardTitle>
         <div className="space-y-1.5">

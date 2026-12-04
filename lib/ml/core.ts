@@ -5,6 +5,7 @@
 // Regle d'or : toutes les variables viennent du PASSE uniquement.
 
 import { scanPatterns, type PatternReport } from "./patterns";
+import { analyzeSeasons, type SeasonReport } from "./seasons";
 
 export interface PlayedMatch {
   t: number; // heure du round (ms)
@@ -14,6 +15,7 @@ export interface PlayedMatch {
   hg: number;
   ag: number;
   odds: [number, number, number] | null; // cotes d'ouverture 1/X/2
+  season?: string; // identifiant de saison (les effets d'equipe sont mesures PAR saison)
 }
 
 export const FEATURE_NAMES = [
@@ -25,7 +27,21 @@ export const FEATURE_NAMES = [
   "buts moyens (5 derniers rounds)",
   "forme domicile (pts/5 matchs)",
   "forme exterieur (pts/5 matchs)",
+  "forme domicile sur toute la saison (pts/match)",
+  "forme exterieur sur toute la saison (pts/match)",
+  "ecart domicile vs cotes cette saison",
+  "ecart exterieur vs cotes cette saison",
 ] as const;
+
+// Groupes de variables pour mesurer l'utilite et la redondance de chacun.
+const FEATURE_GROUPS: { name: string; cols: number[] }[] = [
+  { name: "Cotes seules", cols: [0, 1, 2] },
+  { name: "+ phases (5 derniers rounds)", cols: [0, 1, 2, 3, 4, 5] },
+  { name: "+ forme sur 5 matchs", cols: [0, 1, 2, 6, 7] },
+  { name: "+ forme sur toute la saison", cols: [0, 1, 2, 8, 9] },
+  { name: "+ écart de la saison vs cotes", cols: [0, 1, 2, 10, 11] },
+  { name: "Tout", cols: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] },
+];
 
 export interface StudyResult {
   generatedAt: string;
@@ -45,6 +61,9 @@ export interface StudyResult {
   topScores: { score: string; n: number }[];
   accuracyMarginPts: number; // +- 95 %
   patterns?: PatternReport | null; // chasse aux schemas exploitables (voir patterns.ts)
+  seasons?: SeasonReport | null; // les effets d'equipe durent-ils ? (voir seasons.ts)
+  featureAblation?: { name: string; accuracy: number; logLoss: number; n: number }[];
+  redundantPairs?: { a: string; b: string; corr: number }[];
   validated: boolean;
   verdict: string;
   model_coefficients: {
@@ -123,11 +142,32 @@ interface RecentRound {
   goals: number;
 }
 
+// Etat d'une equipe DANS une saison (repart de zero a chaque nouvelle saison :
+// un effet qui disparait a la saison suivante est ainsi "oublie" automatiquement).
+interface TeamSeasonState {
+  pts: number[];
+  resid: number[]; // points reels - points attendus par les cotes
+}
+
+const seasonOf = (m: PlayedMatch) => m.season ?? "s0";
+const stateKey = (season: string, team: string) => `${season}|${team}`;
+
+function seasonFeatures(state: Map<string, TeamSeasonState>, season: string, team: string): [number, number] {
+  const s = state.get(stateKey(season, team));
+  const n = s?.pts.length ?? 0;
+  const pts = ((s ? s.pts.reduce((a, b) => a + b, 0) : 0) + 1.4 * 5) / (n + 5); // retrecie vers 1,4 pt/match
+  const nr = s?.resid.length ?? 0;
+  const resid = (s ? s.resid.reduce((a, b) => a + b, 0) : 0) / (nr + 10); // retrecie vers 0
+  return [pts, resid];
+}
+
 function buildRows(matches: PlayedMatch[]): {
   rounds: Row[][];
   favRates: number[];
   form: Record<string, number[]>;
   recent: RecentRound[];
+  teamSeason: Map<string, TeamSeasonState>;
+  lastSeason: string | null;
 } {
   const groups: PlayedMatch[][] = [];
   for (const m of [...matches].sort((a, b) => a.t - b.t || a.home.localeCompare(b.home))) {
@@ -136,10 +176,12 @@ function buildRows(matches: PlayedMatch[]): {
     else groups.push([m]);
   }
   const form: Record<string, number[]> = {};
+  const teamSeason = new Map<string, TeamSeasonState>();
   const recent: RecentRound[] = [];
   const rounds: Row[][] = [];
   const favRates: number[] = [];
   const f5 = (n: string) => mean((form[n] ?? []).slice(-5));
+  let lastSeason: string | null = null;
 
   for (const g of groups) {
     const prev = recent.slice(-5);
@@ -148,14 +190,30 @@ function buildRows(matches: PlayedMatch[]): {
     const phaseGoals = prev.length ? mean(prev.map((r) => r.goals)) : 2.9;
     const rows: Row[] = [];
     for (const m of g) {
+      lastSeason = seasonOf(m);
       if (!m.odds) continue;
       const q = m.odds.map((o) => 1 / o);
       const s = q[0] + q[1] + q[2];
       const p = q.map((v) => v / s);
+      const [sPtsH, sResH] = seasonFeatures(teamSeason, seasonOf(m), m.home);
+      const [sPtsA, sResA] = seasonFeatures(teamSeason, seasonOf(m), m.away);
       rows.push({
         m,
         p,
-        x: [Math.log(p[0] / p[1]), Math.log(p[2] / p[1]), s - 1, phaseFav, phaseDraw, phaseGoals, f5(m.home), f5(m.away)],
+        x: [
+          Math.log(p[0] / p[1]),
+          Math.log(p[2] / p[1]),
+          s - 1,
+          phaseFav,
+          phaseDraw,
+          phaseGoals,
+          f5(m.home),
+          f5(m.away),
+          sPtsH,
+          sPtsA,
+          sResH,
+          sResA,
+        ],
       });
     }
     if (rows.length) rounds.push(rows);
@@ -163,8 +221,24 @@ function buildRows(matches: PlayedMatch[]): {
     let fh = 0, n = 0, dr = 0, goals = 0;
     for (const m of g) {
       const r = result(m);
-      (form[m.home] ??= []).push(r === 0 ? 3 : r === 1 ? 1 : 0);
-      (form[m.away] ??= []).push(r === 2 ? 3 : r === 1 ? 1 : 0);
+      const ptsH = r === 0 ? 3 : r === 1 ? 1 : 0;
+      const ptsA = r === 2 ? 3 : r === 1 ? 1 : 0;
+      (form[m.home] ??= []).push(ptsH);
+      (form[m.away] ??= []).push(ptsA);
+      const season = seasonOf(m);
+      const sh = teamSeason.get(stateKey(season, m.home)) ?? { pts: [], resid: [] };
+      const sa = teamSeason.get(stateKey(season, m.away)) ?? { pts: [], resid: [] };
+      sh.pts.push(ptsH);
+      sa.pts.push(ptsA);
+      if (m.odds) {
+        const q = m.odds.map((o) => 1 / o);
+        const s = q[0] + q[1] + q[2];
+        const pd = q[1] / s;
+        sh.resid.push(ptsH - (3 * (q[0] / s) + pd));
+        sa.resid.push(ptsA - (3 * (q[2] / s) + pd));
+      }
+      teamSeason.set(stateKey(season, m.home), sh);
+      teamSeason.set(stateKey(season, m.away), sa);
       dr += r === 1 ? 1 : 0;
       goals += m.hg + m.ag;
     }
@@ -176,7 +250,7 @@ function buildRows(matches: PlayedMatch[]): {
     recent.push({ favHit: fr, draw: dr / g.length, goals: goals / g.length });
     if (n) favRates.push(fr);
   }
-  return { rounds, favRates, form, recent };
+  return { rounds, favRates, form, recent, teamSeason, lastSeason };
 }
 
 export interface FixtureInput {
@@ -185,6 +259,7 @@ export interface FixtureInput {
   scheduledAt: string;
   home: string;
   away: string;
+  seasonId?: string; // saison du match (pour repartir de zero a chaque nouvelle saison)
   odds: { home: number | null; draw: number | null; away: number | null };
 }
 
@@ -210,7 +285,10 @@ export function predictWithCoefficients(
   fixtures: FixtureInput[],
   coeffs: NonNullable<StudyResult["model_coefficients"]>,
 ): MlFixturePrediction[] {
-  const { form, recent } = buildRows(matches);
+  if (coeffs.features.length !== FEATURE_NAMES.length) {
+    throw new Error("Le modele est en cours de mise a jour : il sera reentraine au prochain cycle (3 h).");
+  }
+  const { form, recent, teamSeason, lastSeason } = buildRows(matches);
   const prev = recent.slice(-5);
   const phaseFav = prev.length ? mean(prev.map((r) => r.favHit)) : 0.5;
   const phaseDraw = prev.length ? mean(prev.map((r) => r.draw)) : 0.28;
@@ -234,6 +312,9 @@ export function predictWithCoefficients(
     const q = [1 / home, 1 / draw, 1 / away];
     const s = q[0] + q[1] + q[2];
     const p = q.map((v) => v / s);
+    const season = f.seasonId ?? lastSeason ?? "s0";
+    const [sPtsH, sResH] = seasonFeatures(teamSeason, season, f.home);
+    const [sPtsA, sResA] = seasonFeatures(teamSeason, season, f.away);
     const x = [
       Math.log(p[0] / p[1]),
       Math.log(p[2] / p[1]),
@@ -243,6 +324,10 @@ export function predictWithCoefficients(
       phaseGoals,
       f5(f.home),
       f5(f.away),
+      sPtsH,
+      sPtsA,
+      sResH,
+      sResA,
     ];
     const z = [1, ...x.map((v, j) => (v - coeffs.mu[j]) / coeffs.sd[j])];
     const pr = softmax(coeffs.W, z);
@@ -256,6 +341,47 @@ export function predictWithCoefficients(
       agreesWithMarket: pickIdx === marketIdx,
     };
   });
+}
+
+// Walk-forward restreint a certaines colonnes : mesure ce que chaque groupe de
+// variables apporte (et donc ce qui est redondant).
+function walkForwardCols(
+  rounds: Row[][],
+  cols: number[],
+  minTrain: number,
+  refitEvery: number,
+): { n: number; accuracy: number; logLoss: number } {
+  let n = 0, ok = 0, ll = 0;
+  let model: FittedModel | null = null;
+  let lastFit = -1;
+  for (let i = 0; i < rounds.length; i++) {
+    const train = rounds.slice(0, i).flat();
+    if (train.length < Math.max(minTrain, 10)) continue;
+    if (!model || i - lastFit >= refitEvery) {
+      model = fit(train.map((r) => cols.map((c) => r.x[c])), train.map((r) => result(r.m)), OUTCOMES, 250);
+      lastFit = i;
+    }
+    for (const r of rounds[i]) {
+      const pr = model.predict(cols.map((c) => r.x[c]));
+      const a = result(r.m);
+      n++;
+      ll -= Math.log(Math.max(1e-6, pr[a]));
+      if (pr.indexOf(Math.max(...pr)) === a) ok++;
+    }
+  }
+  return { n, accuracy: n ? ok / n : 0, logLoss: n ? ll / n : NaN };
+}
+
+function pearsonCols(rows: Row[], a: number, b: number): number {
+  const xs = rows.map((r) => r.x[a]), ys = rows.map((r) => r.x[b]);
+  const mx = mean(xs), my = mean(ys);
+  let c = 0, vx = 0, vy = 0;
+  for (let i = 0; i < xs.length; i++) {
+    c += (xs[i] - mx) * (ys[i] - my);
+    vx += (xs[i] - mx) ** 2;
+    vy += (ys[i] - my) ** 2;
+  }
+  return vx > 0 && vy > 0 ? c / Math.sqrt(vx * vy) : 0;
 }
 
 export function runStudy(matches: PlayedMatch[], minTrainOverride?: number): StudyResult {
@@ -274,11 +400,12 @@ export function runStudy(matches: PlayedMatch[], minTrainOverride?: number): Stu
   let model: FittedModel | null = null;
   let model5: FittedModel | null = null;
   let lastFit = -1;
+  const refitEvery = Math.max(REFIT_EVERY, Math.ceil(rounds.length / 20)); // borne le temps de calcul
 
   for (let i = 0; i < rounds.length; i++) {
     const train = rounds.slice(0, i).flat();
     if (train.length < Math.max(minTrain, 10)) continue;
-    if (!model || i - lastFit >= REFIT_EVERY) {
+    if (!model || i - lastFit >= refitEvery) {
       model = fit(train.map((r) => r.x), train.map((r) => result(r.m)), OUTCOMES);
       model5 = fit(train.map((r) => r.x), train.map((r) => over5(r.m)), 2);
       lastFit = i;
@@ -362,6 +489,24 @@ export function runStudy(matches: PlayedMatch[], minTrainOverride?: number): Stu
   else
     verdict = "Le modele ne montre pas d'avantage net sur le marche (gain de log loss trop faible ou paris non rentables apres marge).";
 
+  // Utilite et redondance des groupes de variables (meme protocole walk-forward).
+  const ablation =
+    total >= 40
+      ? FEATURE_GROUPS.map((g) => ({
+          name: g.name,
+          ...walkForwardCols(rounds, g.cols, minTrain, refitEvery),
+        }))
+      : [];
+  const redundant: { a: string; b: string; corr: number }[] = [];
+  if (total >= 40) {
+    for (let i = 3; i < FEATURE_NAMES.length; i++)
+      for (let j = i + 1; j < FEATURE_NAMES.length; j++) {
+        const c = pearsonCols(all, i, j);
+        if (Math.abs(c) >= 0.6) redundant.push({ a: FEATURE_NAMES[i], b: FEATURE_NAMES[j], corr: c });
+      }
+    redundant.sort((x, y) => Math.abs(y.corr) - Math.abs(x.corr));
+  }
+
   const coefficients = (() => {
     if (total < 20) return null;
     const m = fit(all.map((r) => r.x), all.map((r) => result(r.m)), OUTCOMES);
@@ -390,6 +535,9 @@ export function runStudy(matches: PlayedMatch[], minTrainOverride?: number): Stu
     topScores,
     accuracyMarginPts: n ? 196 * Math.sqrt(0.25 / n) : 0,
     patterns: scanPatterns(matches),
+    seasons: analyzeSeasons(matches),
+    featureAblation: total >= 40 ? ablation : [],
+    redundantPairs: redundant,
     validated,
     verdict,
     model_coefficients: coefficients,

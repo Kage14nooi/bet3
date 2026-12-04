@@ -10,7 +10,7 @@ function client() {
 export async function loadPlayedMatches(): Promise<PlayedMatch[]> {
   const sql = client();
   const rows = await sql`
-    SELECT round_number, round_starts_at, home_team, away_team,
+    SELECT season_id, round_number, round_starts_at, home_team, away_team,
            opening_odds_home AS oh, opening_odds_draw AS od, opening_odds_away AS oa,
            home_goals AS hg, away_goals AS ag
     FROM vfl_matches
@@ -24,6 +24,7 @@ export async function loadPlayedMatches(): Promise<PlayedMatch[]> {
     hg: Number(r.hg),
     ag: Number(r.ag),
     odds: r.oh ? [Number(r.oh), Number(r.od), Number(r.oa)] : null,
+    season: String(r.season_id),
   }));
 }
 

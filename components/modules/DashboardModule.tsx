@@ -1436,6 +1436,7 @@ export function DashboardModule() {
             matchId: f.matchId,
             round: f.round,
             scheduledAt: f.scheduledAt,
+            seasonId: f.seasonId,
             home: f.home,
             away: f.away,
             odds: f.odds,

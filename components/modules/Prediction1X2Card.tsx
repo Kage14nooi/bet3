@@ -110,7 +110,7 @@ function MatchPrediction({ prediction }: { prediction: OneXTwoPrediction }) {
 
       {/* ── Détails (repliés) ── */}
       <details className="group mt-3">
-        <summary className="inline-flex cursor-pointer list-none items-center gap-1 text-[11px] text-white/40 hover:text-white/70 [&::-webkit-details-marker]:hidden">
+        <summary className="inline-flex cursor-pointer list-none items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.06] px-3 py-1 text-[11px] font-medium text-white/60 transition-colors hover:border-white/30 hover:bg-white/[0.1] hover:text-white [&::-webkit-details-marker]:hidden">
           <span className="transition-transform group-open:rotate-90">›</span>
           Détails du calcul
         </summary>

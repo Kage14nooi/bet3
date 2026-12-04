@@ -1753,7 +1753,7 @@ export function DashboardModule() {
       {mlResult && <PredictionMlCard result={mlResult} />}
 
       {/* ── Secondaire : repliable ── */}
-      <Collapsible title="Fiabilité du modèle" summary={reliabilitySummary}>
+      <Collapsible title="Fiabilité du modèle" summary={reliabilitySummary} icon="📊" accent="green">
         <WalkForwardCard
           bare
           evaluation={evaluation}
@@ -1765,6 +1765,8 @@ export function DashboardModule() {
 
       <Collapsible
         title="Détails de la saison"
+        icon="🏆"
+        accent="blue"
         summary={
           historyLoaded
             ? `${seasonHistory.completedRounds} rounds · phase ${seasonHistory.nextPhase.toLowerCase()}`
@@ -1826,7 +1828,7 @@ export function DashboardModule() {
                 ].map((s) => (
                   <div
                     key={s.label}
-                    className="rounded-xl border border-white/[0.06] bg-white/[0.03] p-2 text-center"
+                    className="rounded-xl border border-accent-blue/25 bg-gradient-to-br from-accent-blue/15 to-transparent p-2.5 text-center"
                   >
                     <p className="font-mono text-base font-black text-white">
                       {s.value}
@@ -1842,6 +1844,8 @@ export function DashboardModule() {
 
       <Collapsible
         title="Outils avancés (IA)"
+        icon="🛠️"
+        accent="violet"
         summary="Analyse statistique par IA · clés API · optionnel"
       >
         <div className="space-y-4">

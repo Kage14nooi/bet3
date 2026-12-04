@@ -56,47 +56,44 @@ export function WalkForwardCard({
         </p>
       ) : (
         <>
-          <div className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-5">
-            <div>
-              <p className="font-display text-3xl text-white">
-                {percent(evaluation.accuracy)}
-              </p>
-              <p className="text-[9px] uppercase tracking-wide text-white/35">
-                Exactitude · {evaluation.evaluatedMatches} matchs
-              </p>
-            </div>
-            <div>
-              <p className="font-display text-3xl text-white">
-                {percent(evaluation.majorityBaselineAccuracy)}
-              </p>
-              <p className="text-[9px] uppercase tracking-wide text-white/35">
-                Baseline choix majoritaire
-              </p>
-            </div>
-            <div>
-              <p className="font-display text-3xl text-white">
-                {percent(evaluation.highConfidenceAccuracy)}
-              </p>
-              <p className="text-[9px] uppercase tracking-wide text-white/35">
-                Signaux ≥60% · {evaluation.highConfidenceMatches} matchs
-              </p>
-            </div>
-            <div>
-              <p className="font-display text-3xl text-white">
-                {evaluation.brierScore?.toFixed(3) ?? "--"}
-              </p>
-              <p className="text-[9px] uppercase tracking-wide text-white/35">
-                Brier · plus bas = mieux
-              </p>
-            </div>
-            <div>
-              <p className="font-display text-3xl text-white">
-                {evaluation.logLoss?.toFixed(3) ?? "--"}
-              </p>
-              <p className="text-[9px] uppercase tracking-wide text-white/35">
-                Log loss · plus bas = mieux
-              </p>
-            </div>
+          <div className="mt-4 grid grid-cols-2 gap-2.5 lg:grid-cols-5">
+            {[
+              {
+                value: percent(evaluation.accuracy),
+                label: `Exactitude · ${evaluation.evaluatedMatches} matchs`,
+                tone: "from-accent-green/25 border-accent-green/30 text-accent-green",
+              },
+              {
+                value: percent(evaluation.majorityBaselineAccuracy),
+                label: "Baseline choix majoritaire",
+                tone: "from-white/10 border-white/15 text-white",
+              },
+              {
+                value: percent(evaluation.highConfidenceAccuracy),
+                label: `Signaux ≥60% · ${evaluation.highConfidenceMatches} matchs`,
+                tone: "from-accent-blue/25 border-accent-blue/30 text-accent-blue",
+              },
+              {
+                value: evaluation.brierScore?.toFixed(3) ?? "--",
+                label: "Brier · plus bas = mieux",
+                tone: "from-accent-violet/25 border-accent-violet/30 text-accent-violet",
+              },
+              {
+                value: evaluation.logLoss?.toFixed(3) ?? "--",
+                label: "Log loss · plus bas = mieux",
+                tone: "from-accent-pink/25 border-accent-pink/30 text-accent-pink",
+              },
+            ].map((t) => (
+              <div
+                key={t.label}
+                className={`rounded-xl border bg-gradient-to-br to-transparent p-3 ${t.tone}`}
+              >
+                <p className="font-display text-3xl leading-none">{t.value}</p>
+                <p className="mt-1.5 text-[9px] uppercase leading-snug tracking-wide text-white/55">
+                  {t.label}
+                </p>
+              </div>
+            ))}
           </div>
 
           <div className="mt-4 grid grid-cols-3 divide-x divide-white/[0.08] border-y border-white/[0.08] py-2 text-center text-[10px] text-white/45">

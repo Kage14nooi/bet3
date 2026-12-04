@@ -8,6 +8,12 @@ Derniere mise a jour : 2026-12-04
 
 
 ## Faits mesures (a ne pas contredire sans nouvelle mesure)
+- **Test en avant sur 7 rounds (rounds 4 et 6 a 11, 70 matchs, predictions faites 4 a 39 s
+  AVANT le depart, 2026-12-04)** : Predire 39/70 (56 %), PrediML 38/70, favori des cotes 39/70,
+  consensus 39/70 ; **picks surs (>= 60 %) : 22/28 (79 %)** ; total de buts exact 15/70 (21 %) ;
+  score exact 9/70 (13 %). Marge d'erreur ~ +-12 pts (1X2) et ~ +-15 pts (picks surs).
+  Les trois methodes choisissent presque toujours le meme resultat. Coherent avec le plafond
+  mesure (56-60 %) et avec ~73 % attendus sur les favoris >= 60 %.
 - **Marches de buts : premiere analyse (2026-12-04, 240 matchs avec marches + score)** :
   marge du marche "Total de buts" ~12 % (vs ~6 % en 1X2) ; rendement moyen en jouant
   toutes les selections a chaque match = -18,5 % (cout de la marge). 49 selections

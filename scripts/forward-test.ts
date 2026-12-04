@@ -86,6 +86,7 @@ async function predict(file: string): Promise<Saved> {
         `${LABEL[r.consensus.pick]} ${pc(r.consensus.prob).padEnd(4)} ${r.consensus.sure ? "★SÛR " : "     "} ${r.predire.score.padEnd(6)} ${r.predire.total}`,
     );
   }
+  return saved;
 }
 
 type Tally = { predire: number; ml: number; mlN: number; favori: number; consensus: number; sureN: number; sureOk: number; total: number; score: number; n: number };

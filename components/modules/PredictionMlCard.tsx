@@ -24,7 +24,7 @@ const pct = (v: number) => `${(v * 100).toFixed(0)}%`;
 function Row({ p }: { p: MlFixturePrediction }) {
   if (!p.mlProbabilities || !p.pick) {
     return (
-      <article className="py-3 first:pt-0 last:pb-0">
+      <article className="rounded-xl border border-white/[0.1] bg-gradient-to-br from-accent-violet/[0.12] to-white/[0.02] p-3.5">
         <h4 className="truncate text-sm font-semibold text-white/80">
           {p.home} <span className="text-white/35">vs</span> {p.away}
         </h4>
@@ -35,7 +35,7 @@ function Row({ p }: { p: MlFixturePrediction }) {
   const prob = p.mlProbabilities[p.pick];
   const marketProb = p.marketProbabilities?.[p.pick];
   return (
-    <article className="py-3 first:pt-0 last:pb-0">
+    <article className="rounded-xl border border-white/[0.1] bg-gradient-to-br from-accent-violet/[0.12] to-white/[0.02] p-3.5">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <h4 className="truncate text-sm font-semibold text-white">
@@ -47,9 +47,9 @@ function Row({ p }: { p: MlFixturePrediction }) {
           </p>
         </div>
         <div className="shrink-0 text-right">
-          <div className="inline-flex items-baseline gap-1.5">
-            <span className="font-display text-3xl leading-none text-white">{labels[p.pick]}</span>
-            <span className="font-mono text-sm tabular-nums text-sky-200">{pct(prob)}</span>
+          <div className="inline-flex items-center gap-1.5">
+            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-accent-violet to-accent-pink font-display text-2xl leading-none text-white">{labels[p.pick]}</span>
+            <span className="font-mono text-sm tabular-nums text-accent-violet">{pct(prob)}</span>
           </div>
           <p className="mt-1 text-[10px] text-white/40">
             marché {marketProb != null ? pct(marketProb) : "--"} ·{" "}
@@ -77,7 +77,7 @@ export function PredictionMlCard({ result }: { result: MlPredictionResult }) {
         <CardTitle className="mb-0">PrédiML · Round {result.predictions[0]?.round}</CardTitle>
         <span
           className={`rounded-full px-2.5 py-1 text-[10px] font-semibold ${
-            model.validated ? "bg-emerald-300/15 text-emerald-200" : "bg-amber-300/10 text-amber-200"
+            model.validated ? "bg-accent-green/20 text-accent-green" : "bg-accent-amber/15 text-accent-amber"
           }`}
         >
           {model.validated ? "Modèle validé" : "Modèle non validé"}
@@ -98,7 +98,7 @@ export function PredictionMlCard({ result }: { result: MlPredictionResult }) {
         entraîné le {new Date(model.trainedAt).toLocaleString("fr-FR")}
       </p>
 
-      <div className="divide-y divide-white/[0.07]">
+      <div className="space-y-2.5">
         {sorted.map((p) => (
           <Row key={p.matchId} p={p} />
         ))}

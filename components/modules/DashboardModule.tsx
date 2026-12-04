@@ -1163,6 +1163,9 @@ import { Card, CardTitle } from "@/components/ui/Card";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { AnalysisCard } from "@/components/modules/AnalysisCard";
 import { Prediction1X2Card } from "@/components/modules/Prediction1X2Card";
+import { RoundCountdown } from "@/components/modules/RoundCountdown";
+import { MlTeaser } from "@/components/modules/MlTeaser";
+import { PicksSpotlight } from "@/components/modules/PicksSpotlight";
 import {
   PredictionMlCard,
   type MlPredictionResult,
@@ -1517,27 +1520,45 @@ export function DashboardModule() {
     <div className="dashboard-workspace animate-fade-up space-y-4">
       {/* ── Barre d'état : l'essentiel seulement ── */}
       <div className="dashboard-toolbar flex items-center justify-between gap-3 px-1">
-        <div className="flex items-center gap-2 text-[11px] text-white/50">
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-white/[0.05] px-2.5 py-1">
-            <span className="h-1.5 w-1.5 rounded-full bg-emerald-300" />
-            Round{" "}
-            <span className="font-mono font-semibold text-white">
+        <div className="flex items-center gap-2 text-[11px] text-white/70">
+          <span className="inline-flex items-center gap-2 rounded-full border border-accent-green/30 bg-accent-green/10 px-3 py-1">
+            <span className="h-2 w-2 animate-pulse-soft rounded-full bg-accent-green" />
+            En direct · Round{" "}
+            <span className="font-mono font-bold text-accent-green">
               {predictionRound ?? "—"}
             </span>
-          </span>
-          <span className="hidden sm:inline">
-            {matches.length} résultats en mémoire
           </span>
         </div>
         <button
           onClick={() => setShowApi(true)}
           aria-label="Réglages"
-          className="flex items-center gap-1.5 rounded-full border border-white/[0.08] bg-white/[0.04] px-3 py-1.5 text-[11px] font-medium text-white/45 transition-all duration-200 hover:border-white/[0.14] hover:bg-white/[0.08] hover:text-white/70"
+          className="flex items-center gap-1.5 rounded-full border border-border bg-white/[0.06] px-3 py-1.5 text-[11px] font-medium text-white/60 transition-all duration-200 hover:border-border-bright hover:bg-white/[0.1] hover:text-white"
         >
           <span>⚙</span>
           <span>Réglages</span>
         </button>
       </div>
+
+      {/* ── Tableau de bord : compte à rebours + bilan personnel ── */}
+      <div className="grid grid-cols-2 gap-3">
+        <RoundCountdown target={upcomingFixtures[0]?.scheduledAt} />
+        <div className="rounded-2xl border border-accent-violet/35 bg-accent-violet/10 px-4 py-3 text-center">
+          <p className="text-[10px] uppercase tracking-widest text-white/55">
+            Vos pronostics
+          </p>
+          <p className="font-display text-4xl leading-none text-accent-violet">
+            {settled.length ? `${settledCorrect}/${settled.length}` : "—"}
+          </p>
+          <p className="mt-0.5 text-[10px] text-white/45">
+            {settled.length
+              ? `${Math.round((settledCorrect / settled.length) * 100)}% réussis`
+              : "faites votre 1er pronostic"}
+          </p>
+        </div>
+      </div>
+
+      {/* ── Accès à l'avancement du machine learning ── */}
+      <MlTeaser />
 
       {/* ── Action principale : prochains matchs + prédire ── */}
       <Card className="dashboard-source">
@@ -1597,16 +1618,28 @@ export function DashboardModule() {
                       })}
                     </p>
                   </div>
-                  {[fixture.odds.home, fixture.odds.draw, fixture.odds.away].map(
-                    (odds, index) => (
+                  {(() => {
+                    const list = [fixture.odds.home, fixture.odds.draw, fixture.odds.away];
+                    const nums = list.filter((o): o is number => typeof o === "number");
+                    const favorite = nums.length === 3 ? Math.min(...nums) : null;
+                    const tones = [
+                      "text-accent-green",
+                      "text-accent-amber",
+                      "text-accent-blue",
+                    ];
+                    return list.map((odds, index) => (
                       <span
                         key={`${fixture.matchId}-${index}`}
-                        className="rounded-md bg-white/[0.04] py-2 text-center font-mono text-xs font-semibold tabular-nums text-emerald-300"
+                        className={`rounded-lg py-2 text-center font-mono text-xs font-semibold tabular-nums ${tones[index]} ${
+                          favorite !== null && odds === favorite
+                            ? "bg-white/[0.14] ring-1 ring-white/30"
+                            : "bg-white/[0.05]"
+                        }`}
                       >
                         {typeof odds === "number" ? odds.toFixed(2) : "—"}
                       </span>
-                    ),
-                  )}
+                    ));
+                  })()}
                 </div>
               ))}
             </div>
@@ -1657,6 +1690,7 @@ export function DashboardModule() {
       </Card>
 
       {/* ── Résultats : un bloc par modèle, les 10 matchs du round ── */}
+      <PicksSpotlight pred={predictions1X2} ml={mlResult} />
       {predictions1X2 && <Prediction1X2Card result={predictions1X2} />}
       {mlResult && <PredictionMlCard result={mlResult} />}
 

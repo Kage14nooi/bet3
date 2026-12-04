@@ -101,6 +101,74 @@ export function MlModule() {
         </p>
       </Card>
 
+      <Card className="border-accent-violet/30">
+        <CardTitle>Comment il apprend, tout seul</CardTitle>
+        <ol className="space-y-2 text-xs text-white/70">
+          {[
+            ["1", "Chaque 40 s, les cotes avant match et les scores sont enregistrés dans Neon."],
+            ["2", "Toutes les 3 h, le modèle se réentraîne sur tout l'historique."],
+            ["3", "Il est testé match après match sur des résultats qu'il n'avait pas vus."],
+            ["4", "Plus il y a de données, plus ses erreurs diminuent : la courbe ci-dessous le montre."],
+          ].map(([n, t]) => (
+            <li key={n} className="flex gap-2.5">
+              <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-accent-violet/30 text-[10px] font-bold text-white">
+                {n}
+              </span>
+              <span>{t}</span>
+            </li>
+          ))}
+        </ol>
+
+        <div className="mt-4">
+          <div className="mb-1 flex items-center justify-between text-[11px]">
+            <span className="text-white/60">Données avant verdict</span>
+            <span className="font-mono text-white">
+              {r.matchesWithOdds}/500
+            </span>
+          </div>
+          <div className="h-2.5 w-full overflow-hidden rounded-full bg-white/[0.1]">
+            <div
+              className="h-full rounded-full bg-gradient-to-r from-accent-violet via-accent-blue to-accent-green"
+              style={{ width: `${Math.min(100, (r.matchesWithOdds / 500) * 100)}%` }}
+            />
+          </div>
+        </div>
+
+        {data.history && data.history.length > 1 && (
+          <div className="mt-4">
+            <p className="mb-2 text-[11px] text-white/60">
+              Courbe d&apos;apprentissage (log loss, plus bas = mieux)
+            </p>
+            <div className="space-y-1.5">
+              {data.history.slice(-8).map((h) => {
+                const max = 1.4;
+                const m = h.modelLogLoss ?? 0;
+                const k = h.marketLogLoss ?? 0;
+                return (
+                  <div key={h.generatedAt} className="grid grid-cols-[52px_1fr] items-center gap-2 text-[10px]">
+                    <span className="font-mono text-white/45">{h.matches}m</span>
+                    <div className="space-y-0.5">
+                      <div className="flex items-center gap-1.5">
+                        <div className="h-1.5 rounded-full bg-accent-violet" style={{ width: `${Math.min(100, (m / max) * 100)}%` }} />
+                        <span className="font-mono text-accent-violet">{m.toFixed(2)}</span>
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        <div className="h-1.5 rounded-full bg-accent-green/70" style={{ width: `${Math.min(100, (k / max) * 100)}%` }} />
+                        <span className="font-mono text-accent-green/80">{k.toFixed(2)}</span>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+            <p className="mt-2 text-[10px] text-white/40">
+              <span className="text-accent-violet">■</span> modèle appris ·{" "}
+              <span className="text-accent-green">■</span> cotes du marché
+            </p>
+          </div>
+        )}
+      </Card>
+
       <Card>
         <CardTitle>Objectif {TARGET_PCT} %</CardTitle>
         <div className="h-3 w-full overflow-hidden rounded-full bg-white/[0.06]">

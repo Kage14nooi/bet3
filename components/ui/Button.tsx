@@ -22,8 +22,10 @@ export function Button({
     "inline-flex items-center justify-center gap-2 font-semibold rounded-xl transition-all duration-200 active:scale-95 disabled:opacity-40 disabled:pointer-events-none select-none";
 
   const variants = {
-    primary: "bg-accent-green text-bg hover:brightness-110 shadow-lg shadow-accent-green/20",
-    ghost: "bg-bg-elevated border border-border-bright text-white hover:border-accent-green hover:text-accent-green",
+    primary:
+      "bg-gradient-to-r from-accent-green to-[#7be495] text-bg font-bold hover:brightness-110 shadow-lg shadow-accent-green/25",
+    ghost:
+      "bg-gradient-to-r from-accent-violet/25 to-accent-blue/20 border border-border-bright text-white hover:border-accent-blue hover:from-accent-violet/35 hover:to-accent-blue/30",
     danger: "bg-red-500/10 border border-red-500/30 text-red-400 hover:bg-red-500/20",
   };
 

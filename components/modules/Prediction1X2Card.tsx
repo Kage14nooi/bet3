@@ -40,10 +40,10 @@ function strength(probability: number): {
   className: string;
 } {
   if (probability >= 0.6)
-    return { label: "Fort", className: "bg-emerald-300/15 text-emerald-200" };
+    return { label: "Fort", className: "bg-accent-green/20 text-accent-green" };
   if (probability >= 0.45)
-    return { label: "Moyen", className: "bg-amber-300/10 text-amber-200" };
-  return { label: "Incertain", className: "bg-white/[0.06] text-white/50" };
+    return { label: "Moyen", className: "bg-accent-amber/15 text-accent-amber" };
+  return { label: "Incertain", className: "bg-white/[0.08] text-white/55" };
 }
 
 function MatchPrediction({ prediction }: { prediction: OneXTwoPrediction }) {
@@ -57,7 +57,7 @@ function MatchPrediction({ prediction }: { prediction: OneXTwoPrediction }) {
       : undefined;
 
   return (
-    <article className="py-4 first:pt-0 last:pb-0">
+    <article className="rounded-xl border border-white/[0.1] bg-gradient-to-br from-white/[0.07] to-white/[0.02] p-3.5">
       {/* ── L'essentiel ── */}
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
@@ -86,11 +86,11 @@ function MatchPrediction({ prediction }: { prediction: OneXTwoPrediction }) {
           </p>
         </div>
         <div className="shrink-0 text-right">
-          <div className="inline-flex items-baseline gap-1.5">
-            <span className="font-display text-3xl leading-none text-white">
+          <div className="inline-flex items-center gap-2">
+            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-accent-green to-accent-blue font-display text-2xl leading-none text-bg">
               {pickLabels[pick]}
             </span>
-            <span className="font-mono text-sm tabular-nums text-emerald-200">
+            <span className="font-mono text-sm tabular-nums text-accent-green">
               {percentage(pickProbability)}
             </span>
           </div>
@@ -125,7 +125,7 @@ function MatchPrediction({ prediction }: { prediction: OneXTwoPrediction }) {
               <p className="mt-1 text-[9px] text-white/35">
                 Marché {percentage(prediction.marketProbabilities?.[key])}
               </p>
-              <p className="text-[9px] text-emerald-200">
+              <p className="text-[9px] text-accent-green">
                 Modèle {percentage(prediction.modelProbabilities[key])}
               </p>
               <p className="font-mono text-[10px] text-white/45">
@@ -216,7 +216,7 @@ export function Prediction1X2Card({
           ? `${strongCount} signal${strongCount > 1 ? "s" : ""} fort${strongCount > 1 ? "s" : ""} (≥60%)`
           : "aucun signal fort sur ce round"}
       </p>
-      <div className="divide-y divide-white/[0.07]">
+      <div className="space-y-2.5">
         {sortedPredictions.map((prediction) => (
           <MatchPrediction
             key={`${prediction.home}-${prediction.away}`}

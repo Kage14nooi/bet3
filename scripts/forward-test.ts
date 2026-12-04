@@ -18,6 +18,7 @@ interface Saved {
   savedAt: string;
   round: number;
   scheduledAt: string;
+  seasonId?: string;
   rows: {
     home: string;
     away: string;
@@ -73,7 +74,7 @@ async function predict(file: string): Promise<Saved> {
   });
   rows.sort((a, b) => b.consensus.prob - a.consensus.prob);
 
-  const saved: Saved = { savedAt: new Date().toISOString(), round, scheduledAt: target[0].scheduledAt, rows };
+  const saved: Saved = { savedAt: new Date().toISOString(), round, scheduledAt: target[0].scheduledAt, seasonId: target[0].seasonId, rows };
   fs.writeFileSync(file, JSON.stringify(saved, null, 2));
 
   console.log(`PRÉDICTIONS — round ${round} — coup d'envoi ${new Date(saved.scheduledAt).toLocaleTimeString("fr-FR")} — enregistrées ${new Date(saved.savedAt).toLocaleTimeString("fr-FR")}`);
@@ -147,20 +148,28 @@ async function main() {
   else if (mode === "auto") {
     // auto <dossier> <nb de rounds> : predit chaque nouveau round avant son depart,
     // compare quand il est joue, puis affiche le bilan cumule.
-    const target = Number(process.argv[4] ?? 6);
+    // 2e argument : un nombre de rounds, ou "season" = jusqu'a la fin de la saison en cours.
+    const arg = process.argv[4] ?? "6";
+    const untilSeasonEnd = arg === "season";
+    const target = untilSeasonEnd ? Number.POSITIVE_INFINITY : Number(arg);
+    let season0: string | undefined;
+    let seasonOver = false;
     fs.mkdirSync(file, { recursive: true });
     const sum: Tally = { predire: 0, ml: 0, mlN: 0, favori: 0, consensus: 0, sureN: 0, sureOk: 0, total: 0, score: 0, n: 0 };
     const pending: string[] = [];
     const seen = new Set<number>();
     const delays: number[] = [];
     let done = 0;
-    while (done < target) {
-      if (seen.size < target) {
+    while (done < target && !(seasonOver && pending.length === 0)) {
+      if (seen.size < target && !seasonOver) {
         const tmp = `${file}/tmp.json`;
         try {
           await predict(tmp);
           const s: Saved = JSON.parse(fs.readFileSync(tmp, "utf8"));
-          if (!seen.has(s.round)) {
+          season0 ??= s.seasonId;
+          if (untilSeasonEnd && s.seasonId !== season0) {
+            seasonOver = true; // une nouvelle saison a commence : on arrete de predire
+          } else if (!seen.has(s.round)) {
             seen.add(s.round);
             delays.push((new Date(s.savedAt).getTime() - new Date(s.scheduledAt).getTime()) / 1000);
             fs.copyFileSync(tmp, `${file}/round-${s.round}.json`);
@@ -171,6 +180,13 @@ async function main() {
         }
       }
       for (const p of [...pending]) {
+        // Le dernier round (38) d'une saison n'est jamais publie par l'API des resultats :
+        // des que la saison suivante demarre, les scores de l'ancienne disparaissent.
+        if (seasonOver && /round-38\.json$/.test(p)) {
+          pending.splice(pending.indexOf(p), 1);
+          console.log("Round 38 : scores jamais publies par l'API (fin de saison), non comparable.");
+          continue;
+        }
         const t = await compare(p);
         if (!t) continue;
         pending.splice(pending.indexOf(p), 1);

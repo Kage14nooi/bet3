@@ -112,7 +112,8 @@ export function PicksSpotlight({
   // (critère mesuré en test réel : 22/28 = 79 % sur 7 rounds, le 4 déc. 2026).
   const sure = picks.filter((p) => p.agree && p.prob >= 0.6);
   const hasSure = sure.length > 0;
-  const top = hasSure ? sure.slice(0, 6) : picks.slice(0, 3);
+  // Tous les picks sûrs sont affichés ; le premier (le plus probable) est le "pick du round".
+  const top = hasSure ? sure : picks.slice(0, 3);
   const risky = picks
     .filter((p) => !p.agree || p.prob < 0.42)
     .slice(-3)
@@ -130,7 +131,7 @@ export function PicksSpotlight({
       </div>
       <p className="mb-4 mt-1 text-[11px] text-white/50">
         {hasSure
-          ? "Cotes et modèles d'accord, probabilité de 60 % ou plus : environ 3 matchs sur 4 sont gagnés (mesuré en test réel)."
+          ? "Cotes et modèles d'accord, probabilité de 60 % ou plus (environ 3 sur 4 gagnés, mesuré). Le ⭐ est le pick du round, le plus probable."
           : "Aucun pick sûr sur ce round (aucun match à 60 % avec avis concordants) : voici les 3 meilleurs, à jouer avec prudence."}
       </p>
 
@@ -155,6 +156,16 @@ export function PicksSpotlight({
                 ) : (
                   <span className="rounded-full bg-accent-amber/15 px-2 py-0.5 font-semibold text-accent-amber">
                     avis partagés
+                  </span>
+                )}
+                {hasSure && i === 0 && (
+                  <span className="rounded-full bg-accent-amber/20 px-2 py-0.5 font-semibold text-accent-amber">
+                    ⭐ Pick du round
+                  </span>
+                )}
+                {hasSure && p.prob >= 0.65 && (
+                  <span className="rounded-full bg-accent-blue/20 px-2 py-0.5 font-semibold text-accent-blue">
+                    très sûr
                   </span>
                 )}
                 {p.odds != null && (

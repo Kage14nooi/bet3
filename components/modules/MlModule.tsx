@@ -250,6 +250,85 @@ export function MlModule() {
         </p>
       </Card>
 
+      {r.track && (
+        <Card accent>
+          <CardTitle>📈 Suivi réel : ce qui s&apos;est vraiment passé</CardTitle>
+          <p className="text-xs leading-relaxed text-white/70">
+            Pour chacun des <span className="font-mono text-white">{r.track.rounds}</span> rounds déjà
+            joués, on rejoue ce que « Prédire » aurait annoncé <em>avant</em> le match (cotes
+            d&apos;ouverture archivées, matchs précédents seulement), puis on compare au vrai score.
+            Mis à jour automatiquement.
+          </p>
+
+          <div className="mt-3 grid grid-cols-2 gap-2.5">
+            {(() => {
+              const t = r.track!;
+              const pc = (a: number, b: number) => (b ? `${((100 * a) / b).toFixed(1)}%` : "--");
+              const roi = (v: number | null) => (v == null ? "--" : `${v > 0 ? "+" : ""}${v.toFixed(1)}%`);
+              return [
+                { label: "Prédire, tous les matchs", value: pc(t.predire.hit, t.predire.n), sub: `${t.predire.hit}/${t.predire.n} · cotes seules ${pc(t.market.hit, t.market.n)}`, tone: "border-white/15" },
+                { label: "Picks sûrs (≥ 60 %)", value: pc(t.sure60.hit, t.sure60.n), sub: `${t.sure60.n} picks · rendement ${roi(t.sure60.roiPct)}`, tone: "border-accent-green/40" },
+                { label: "Très sûrs (≥ 65 %)", value: pc(t.sure65.hit, t.sure65.n), sub: `${t.sure65.n} picks · rendement ${roi(t.sure65.roiPct)}`, tone: "border-accent-blue/40" },
+                { label: "⭐ Pick du round", value: pc(t.topPick.hit, t.topPick.rounds), sub: `${t.topPick.rounds} rounds · cote moy. ${t.topPick.avgOdds?.toFixed(2) ?? "--"} · rendement ${roi(t.topPick.roiPct)}`, tone: "border-accent-amber/40" },
+              ].map((x) => (
+                <div key={x.label} className={`rounded-xl border bg-white/[0.04] p-3 ${x.tone}`}>
+                  <p className="text-[10px] uppercase tracking-wide text-white/50">{x.label}</p>
+                  <p className="mt-1 font-display text-3xl leading-none text-white">{x.value}</p>
+                  <p className="mt-1.5 text-[10px] leading-snug text-white/45">{x.sub}</p>
+                </div>
+              ));
+            })()}
+          </div>
+
+          <div className="mt-3 space-y-1 text-[11px]">
+            <p className="text-[10px] font-semibold uppercase tracking-wider text-white/45">Par saison</p>
+            {r.track.bySeason.map((s) => (
+              <div key={s.season} className="flex items-center justify-between rounded-lg bg-white/[0.04] px-3 py-1.5">
+                <span className="font-mono text-white/55">saison {s.season}</span>
+                <span className="font-mono text-white/80">
+                  {s.sureN ? `${s.sureHit}/${s.sureN} sûrs (${Math.round((100 * s.sureHit) / s.sureN)}%)` : "--"}
+                </span>
+              </div>
+            ))}
+          </div>
+
+          {r.track.recent.length > 0 && (
+            <div className="mt-3">
+              <p className="mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-white/45">
+                Derniers rounds : les picks sûrs
+              </p>
+              <div className="space-y-1.5">
+                {r.track.recent.slice(0, 5).map((rd) => (
+                  <div key={rd.season + rd.round} className="rounded-lg bg-white/[0.04] px-3 py-2 text-[11px]">
+                    <p className="mb-1 font-mono text-[10px] text-white/40">
+                      round {rd.round} · {rd.picks.filter((p) => p.win).length}/{rd.picks.length}
+                    </p>
+                    <div className="flex flex-wrap gap-1">
+                      {rd.picks.map((p) => (
+                        <span
+                          key={p.home + p.away}
+                          className={`rounded-md px-1.5 py-0.5 text-[10px] ${
+                            p.win ? "bg-accent-green/20 text-accent-green" : "bg-accent-pink/20 text-accent-pink"
+                          }`}
+                        >
+                          {p.win ? "✔" : "✘"} {p.home} {p.pick === "home" ? "1" : p.pick === "draw" ? "X" : "2"} @{p.odds.toFixed(2)}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <p className="mt-3 text-[10px] leading-relaxed text-white/40">
+            Le rendement reste proche de zéro : les picks gagnent souvent, mais à des cotes basses, et
+            la marge du bookmaker (environ 6 %) absorbe l&apos;avantage. L&apos;incertitude sur le
+            rendement est de plusieurs points.
+          </p>
+        </Card>
+      )}
+
       {r.patterns && (
         <Card className="border-accent-amber/30">
           <CardTitle>🔎 Chasse aux schémas exploitables</CardTitle>

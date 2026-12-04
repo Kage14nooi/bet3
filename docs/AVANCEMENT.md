@@ -8,6 +8,20 @@ Derniere mise a jour : 2026-12-04
 
 
 ## Faits mesures (a ne pas contredire sans nouvelle mesure)
+- **Suivi reel hors echantillon (`lib/ml/track.ts`, 2026-12-04, 1 040 matchs / 104 rounds)** :
+  reconstitue chaque round avec Predire (90 % cotes d'ouverture archivees + 10 %
+  Elo/Poisson, matchs precedents seulement). Predire 57,7 % (cotes seules 57,4 %) ; picks surs
+  (>= 60 % et avis concordants) 72,2 % sur 363 picks, rendement -2,4 % ; tres surs (>= 65 %)
+  78,6 % sur 262, rendement +2,9 % (bruit, +-4 pts) ; **pick du round** (le plus probable) 79,8 %
+  sur 104 rounds, cote moy. 1,25, rendement -0,7 %. Stable par saison (67-78 %). Affiche sur
+  `/ml` (bloc "Suivi reel"), recalcule a chaque entrainement.
+- **Schema confirme et solide** : les matchs d'Everton ont moins de buts (2,4 vs 3,0 ; n=125 ;
+  p corrige 0,002) ; Spurs plus de buts (3,4 ; p corrige 0,12). A tester contre les cotes
+  Over/Under quand assez de matchs auront `markets`.
+- **Dashboard** : "Picks surs" affiche TOUS les picks surs (jamais un seul) ; le premier est
+  marque "Pick du round", ceux >= 65 % "tres sur".
+- **Limite API** : les scores du dernier round (38) de chaque saison ne sont jamais publies
+  (l'API efface la saison terminee des que la suivante demarre) ; `forward-test.ts` le saute.
 - **Test en avant sur 7 rounds (rounds 4 et 6 a 11, 70 matchs, predictions faites 4 a 39 s
   AVANT le depart, 2026-12-04)** : Predire 39/70 (56 %), PrediML 38/70, favori des cotes 39/70,
   consensus 39/70 ; **picks surs (>= 60 %) : 22/28 (79 %)** ; total de buts exact 15/70 (21 %) ;

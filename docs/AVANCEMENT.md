@@ -295,3 +295,25 @@ statut "saison complete" (a corriger avant d'utiliser ce statut).
   rounds, series V/N/D, classement, manche precedente, cotes exactes, double chance, echelle de
   precision par seuil (objectif 70 %), repetition de resultats entre saisons, autocorrelation par manche.
 - Test local sans reseau : `STUDY_SYNTH=1 npx tsx scripts/study-full.ts` (donnees fictives).
+
+### Resultats de l'etude complete (run #1, 16 050 matchs avec cotes, 49 saisons)
+- Protocole : decouverte 9 630 / validation 3 210 / final 3 210 ; 2 072 hypotheses testees (seuil Bonferroni z=4,06 ;
+  ~13 faux positifs attendus au seuil t>=2,5). **0 hypothese de profit confirmee, 0 prometteuse** (ROI>0 en decouverte ET validation).
+- Seule derive de calibration stable : "0-0 surcote" (<0.5 buts a cote 10+ : 4,7 % reel vs 7,3 % cote) ; inexploitable
+  (la contrepartie "> 0.5" est cotee 0,99).
+- Faux signaux eclaircis par controle sur les cotes : meme duel -> meme resultat (43,7 % vs 43,3 % attendu d'apres les
+  cotes, effet negligeable) ; alternance des victoires a domicile entre manches (brut r=-0,12 / +0,11) = artefact du calendrier
+  (residu vs cotes r=-0,004). Aucune autocorrelation des buts/nuls, pas de sur-dispersion par manche (ratio 1,015),
+  aucune combinaison de cotes repetee (14 815 combinaisons distinctes).
+- Echelle de precision (stable sur les 3 periodes) en suivant le marche, toujours ROI ~ -5 % (= la marge) :
+  Plus de 1,5 buts sur tous les matchs 83,4 % (cote 1,15) ; double chance la plus probable sur tous les matchs 80,7 %
+  (cote theorique 1,18) ; favori 1X2 si p>=60 % : 70,1 % (n=5 792, cote 1,37), p>=65 % : 73,6 %, p>=70 % : 77,2 % ;
+  Plus/Moins 2,5 favori p>=65 % : 70,8 % ; Moins de 3,5 favori p>=65 % : 70,8 %. Tous les marches sont calibres : la
+  precision monte avec la probabilite du marche, jamais au-dessus.
+- Conclusion : 70 % de reussite = atteignable (double chance, +1,5 buts, favoris >=60 %), profit = non (marge ~5-6 %).
+
+## Etude "plus de 4 buts" (2026-12-07)
+- `scripts/study-over4.ts` (workflow `study.yml`, choix `study-over4`) : cible total >= 5 buts. Signaux un par un
+  (equipes, duels, scores passes, series, classement, heures, absurdites) contre le marche Multi-Buts ">4" calibre,
+  puis regression logistique marche seul vs marche + signaux (decouverte/validation/final), precision du top-k.
+  Rapport dans Neon `study_reports` (kind = "over4").

@@ -6,6 +6,14 @@ name: Etude complete des donnees
 # dans la table Neon study_reports.
 on:
   workflow_dispatch:
+    inputs:
+      script:
+        description: "Etude a lancer"
+        type: choice
+        default: study-over4
+        options:
+          - study-over4
+          - study-full
 
 permissions:
   contents: read
@@ -22,6 +30,6 @@ jobs:
           cache: npm
       - run: npm ci
       - name: Etude
-        run: npx tsx scripts/study-full.ts
+        run: npx tsx scripts/${{ inputs.script || 'study-over4' }}.ts
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { DashboardModule } from "@/components/modules/DashboardModule";
+import { OpportunitesLive } from "@/components/modules/OpportunitesBlock";
 
 export default function DashboardPage() {
   return (
@@ -26,6 +27,7 @@ export default function DashboardPage() {
           </div>
         </div>
       </header>
+      <OpportunitesLive />
       <DashboardModule />
     </div>
   );

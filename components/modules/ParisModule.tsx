@@ -4,6 +4,8 @@ import { useCallback, useEffect, useState } from "react";
 import { Card, CardTitle } from "@/components/ui/Card";
 import { RoundCountdown } from "@/components/modules/RoundCountdown";
 import type { MatchSafeBets, SafeBet, Tone } from "@/lib/safeBets";
+import type { Opportunity } from "@/lib/opportunities";
+import { OpportunitesBlock } from "@/components/modules/OpportunitesBlock";
 
 interface ParisMatch {
   matchId: number;
@@ -14,6 +16,7 @@ interface ParisMatch {
   away: string;
   odds: { home: number | null; draw: number | null; away: number | null };
   bets: MatchSafeBets;
+  opps?: Opportunity[];
 }
 
 const TONE: Record<Tone, { box: string; badge: string; pill: string; label: string }> = {
@@ -115,6 +118,8 @@ export function ParisModule() {
 
       {error && <Card className="border-accent-pink/40 text-xs text-accent-pink">{error}</Card>}
       {!matches.length && !error && <Card className="text-sm text-white/60">Chargement des matchs à venir…</Card>}
+
+      <OpportunitesBlock matches={matches} />
 
       {cards.length > 0 && (
         <Card>

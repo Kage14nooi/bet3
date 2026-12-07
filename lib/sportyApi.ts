@@ -568,6 +568,10 @@ export interface UpcomingBetMarkets {
   doubleChance: Partial<Record<"1X" | "X2" | "12", number>>;
   over15: number | null;
   under15: number | null;
+  bttsYes: number | null;
+  bttsNo: number | null;
+  /** Cotes "Score exact" (ex. { "3-1": 15.2 }), score ecrit domicile-exterieur. */
+  scoreExact: Record<string, number>;
 }
 
 export async function fetchUpcomingBetMarkets(parentEventCategoryId = "8035"): Promise<UpcomingBetMarkets[]> {
@@ -605,6 +609,17 @@ export async function fetchUpcomingBetMarkets(parentEventCategoryId = "8035"): P
         doubleChance: dc,
         over15,
         under15,
+        bttsYes: pick("G/NG", "Oui"),
+        bttsNo: pick("G/NG", "Non"),
+        scoreExact: (() => {
+          const out: Record<string, number> = {};
+          for (const t of byName("Score exact"))
+            for (const i of t.eventBetTypeItems) {
+              const k = i.shortName.trim();
+              if (/^\d+-\d+$/.test(k) && usable(i)) out[k] = i.odds;
+            }
+          return out;
+        })(),
       };
     }),
   );

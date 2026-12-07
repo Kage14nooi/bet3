@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { fetchUpcomingBetMarkets } from "@/lib/sportyApi";
 import { computeSafeBets } from "@/lib/safeBets";
+import { computeOpportunities } from "@/lib/opportunities";
 
 export const dynamic = "force-dynamic";
 
@@ -17,6 +18,7 @@ export async function GET() {
       away: m.away,
       odds: m.odds,
       bets: computeSafeBets({ odds: m.odds, doubleChance: m.doubleChance, over15: m.over15, under15: m.under15 }),
+      opps: computeOpportunities({ home: m.home, away: m.away, round: m.round, odds: m.odds, bttsYes: m.bttsYes, bttsNo: m.bttsNo, scoreExact: m.scoreExact }),
     }));
     return NextResponse.json({ generatedAt: new Date().toISOString(), matches });
   } catch (error) {

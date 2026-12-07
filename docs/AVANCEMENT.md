@@ -335,3 +335,25 @@ statut "saison complete" (a corriger avant d'utiliser ce statut).
   total de buts (Total exact + +/- + Multi-Buts, programmation dynamique des couvertures), B) valeur "consensus" (cote d'un
   instrument vs proba deduite du Total exact), C) paris de valeur par regression logistique par pari (seuil d'edge, controle
   marche seul, decouverte/validation/final), D) cotes exactes par marche, E) equipes x tous les paris (Bonferroni).
+
+### Resultats "paris rentables" (15 840 matchs avec marches)
+- A) Arbitrage : 0 sur 15 840 matchs. Cout minimal de couverture du total de buts = 1,055 (mediane 1,058) : la marge
+  est toujours >= 5,5 % meme en combinant Total exact, +/- et Multi-Buts.
+- B) Consensus : les instruments "moins chers que le consensus" rapportent quand meme -5 a -10 % (MULTI -9,5 %, +/- -7 %).
+- C) Modeles de valeur (22 paris, seuils d'edge 0 a 25 %) : ROI val/final negatifs a tous les seuils (ex. edge>=6 % :
+  -5,3 % / -9,1 %, edge>=10 % : -1,3 % / -31,5 %) ; pas mieux que le marche seul.
+- D/E) 3 074 hypotheses (cotes exactes, equipes x tous les paris), Bonferroni z=4,16 : 0 prometteuse, 0 confirmee.
+- Au total sur 3 etudes (~5 000 hypotheses) : aucun pari rentable detecte. Marge du jeu = 5,5 a 12 % non battue.
+
+### Recherche de failles mathematiques (2026-12-07)
+- Cotes plafonnees a 100 (scores exacts rares) : 147 728 cas, 460 reussis = 0,31 % reel vs 1 % implique -> ROI -69 %
+  (la maison SURCOTE ces scores, pas de faille). Aucun score plafonne n'est rentable (meilleur : 3-2 -13 %, n=345).
+- Totaux de buts reels : 0..6 uniquement (jamais 7+) : 883/2101/3868/4611/3681/2172/694 -> le jeu tronque a 6 buts ; les
+  cotes en tiennent compte (calibrage OK).
+- Arbitrage : cout min de couverture 1,055 (aucun gain garanti). Marge uniforme ~5,5 % (1X2 ~6 %, buts ~12 %).
+
+## Etude des structures (2026-12-07)
+- `scripts/study-structure.ts` (workflow `study.yml`, choix `study-structure`, rapport Markdown dans Neon kind="structure") :
+  cycles/repetitions (ACF, PACF, Ljung-Box, runs test, periodogramme FFT, information mutuelle + permutations, fenetres 5/10/20/50,
+  heures), transitions par equipe (Markov ordre 1-3 vs cotes, apres un score), modeles de scores (Poisson, Dixon-Coles, bivarie,
+  ZIP, binomiale negative, shrinkage hierarchique), marches (calibration, ROI, stabilite, conditionnelles).

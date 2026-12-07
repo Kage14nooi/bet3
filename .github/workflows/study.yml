@@ -15,6 +15,7 @@ on:
           - study-over4
           - study-full
           - study-value
+          - study-structure
 
 permissions:
   contents: read

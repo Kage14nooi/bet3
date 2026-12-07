@@ -317,3 +317,21 @@ statut "saison complete" (a corriger avant d'utiliser ce statut).
   (equipes, duels, scores passes, series, classement, heures, absurdites) contre le marche Multi-Buts ">4" calibre,
   puis regression logistique marche seul vs marche + signaux (decouverte/validation/final), precision du top-k.
   Rapport dans Neon `study_reports` (kind = "over4").
+
+### Resultats "plus de 4 buts" (15 750 matchs avec Multi-Buts, 43+ saisons)
+- Base : 16,1 % / 15,7 % / 16,2 % (decouverte / validation / final), stable.
+- Marche Multi ">4" bien calibre et monotone : bande la plus chere (cote ~13) 7,4 % reel ; bande la plus basse
+  (cote ~3,3) 26,5 % reel (cote juste 3,77 -> ROI ~ -12 %).
+- 209 signaux testes (equipes, duels, scores passes, series de manche, "depuis le dernier", classement, heures, absurdites) :
+  **0 stable** sur decouverte+validation, 0 Bonferroni (z=3,49), ~2,6 faux positifs attendus.
+- Regression logistique (marche seul vs +equipes/ligue/classement/heure) : final log-loss 0,4353 -> 0,4336, AUC 0,600 -> 0,608
+  = gain negligeable. Aucun groupe ne depasse le bruit.
+- Meilleurs matchs predits (val+final) : top 1-2 % = 21-25 % de reussite (vs 16 % base), jamais >~26 % ; ROI -20 a -36 %.
+- Seule hetero : saisons (chi2 ratio 1,56 ; persistance 1re->2e moitie r=0,27, z=1,8 non significatif).
+- Conclusion : prevoir ">4 buts" a plus de ~25 % n'est pas possible avec les donnees disponibles.
+
+## Etude "paris rentables" (2026-12-07)
+- `scripts/study-value.ts` (workflow `study.yml`, choix `study-value`, rapport Neon kind="value") : A) arbitrage garanti sur le
+  total de buts (Total exact + +/- + Multi-Buts, programmation dynamique des couvertures), B) valeur "consensus" (cote d'un
+  instrument vs proba deduite du Total exact), C) paris de valeur par regression logistique par pari (seuil d'edge, controle
+  marche seul, decouverte/validation/final), D) cotes exactes par marche, E) equipes x tous les paris (Bonferroni).

@@ -357,3 +357,23 @@ statut "saison complete" (a corriger avant d'utiliser ce statut).
   cycles/repetitions (ACF, PACF, Ljung-Box, runs test, periodogramme FFT, information mutuelle + permutations, fenetres 5/10/20/50,
   heures), transitions par equipe (Markov ordre 1-3 vs cotes, apres un score), modeles de scores (Poisson, Dixon-Coles, bivarie,
   ZIP, binomiale negative, shrinkage hierarchique), marches (calibration, ROI, stabilite, conditionnelles).
+
+### Resultats etude des structures (16 670 matchs ; rapport complet : `docs/ANALYSE-STRUCTURES.md`)
+- Cycles : ACF residuelle 34/600 decalages significatifs (30 attendus), Ljung-Box 0/24 sous 1e-4, periodogramme sans pic, runs test OK,
+  dispersion par blocs de 5/10/20/50 ~1, pas de cycle horaire (p>0,05). Seule alerte brute : meme resultat 1N2 a 20 matchs d'ecart
+  (z=4,2, effet de calendrier/force des equipes ; la serie residuelle vs cotes n'a rien a ce decalage).
+- Transitions : victoire/nul/defaite apres V/N/D = exactement les cotes (chi2 p=0,89). Legere "inertie" Over 2,5 / BTTS (+0,7 pt, p~0,003-0,006)
+  mais les chaines de Markov d'ordre 1-3 font PIRE que les cotes seules hors echantillon (z -3,1 a -3,9).
+- Scores : Poisson tronque a 6 buts + Dixon-Coles (rho=-0,1) meilleur ; bivarie/ZIP/binomiale negative n'apportent rien (theta=0, pi=0, r=infini) ;
+  shrinkage 0 ; correlation buts dom/ext -0,27 brute, -0,15 apres force des equipes (troncature a 6). Modele log-loss 1N2 0,9814 vs marche 0,9727.
+- Marches : tous calibres, ROI -4,4 % (Plus de 3,5 / +/-, BTTS Oui) a -15 % (scores exacts, totaux exacts) ; ROI eleves sur scores rares = bruit (<1 sigma).
+
+## Audit Neon + etudes cotes / biais / ML (2026-12-07)
+- Audit : 18 700 matchs, 18 010 joues, 51 saisons, 4 tables (vfl_seasons, vfl_matches, ml_runs, study_reports). 10 matchs par round (1 870 rounds),
+  rounds espaces de 120 s, saisons enchainees (5 min), 0 doublon, 0 match equipe=equipe, 0 total > 6, round 38 jamais publie (440 matchs sans score),
+  1 340 matchs joues sans cotes et 1 700 sans marches (debut de collecte), 7 saisons partielles (debut/fin de collecte).
+  Marge 1X2 quasi constante (min 5,6 %, max 6,4 %). **Cotes d'ouverture = dernieres cotes dans 100 % des 17 360 cas : les cotes ne bougent pas**
+  (aucune variation de cote a analyser).
+- `scripts/study-odds.ts` (kind "odds") : distribution des cotes, calibration par role/periode (Benjamini-Hochberg), marge Shin/puissance, biais du
+  generateur (programmation, entropie, CUSUM, equipes/saisons/periodes), coherence entre marches. `scripts/study-ml.ts` (kind "ml") : information
+  mutuelle + BH, logistique/boosting/foret/reseau/isotonique/Platt/empilement vs cotes, clustering, backtesting avec drawdown/profit factor/Sharpe/IC/ruine.

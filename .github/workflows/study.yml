@@ -16,6 +16,8 @@ on:
           - study-full
           - study-value
           - study-structure
+          - study-odds
+          - study-ml
 
 permissions:
   contents: read

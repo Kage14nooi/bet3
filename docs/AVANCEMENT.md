@@ -377,3 +377,19 @@ statut "saison complete" (a corriger avant d'utiliser ce statut).
 - `scripts/study-odds.ts` (kind "odds") : distribution des cotes, calibration par role/periode (Benjamini-Hochberg), marge Shin/puissance, biais du
   generateur (programmation, entropie, CUSUM, equipes/saisons/periodes), coherence entre marches. `scripts/study-ml.ts` (kind "ml") : information
   mutuelle + BH, logistique/boosting/foret/reseau/isotonique/Platt/empilement vs cotes, clustering, backtesting avec drawdown/profit factor/Sharpe/IC/ruine.
+
+### Resultats etude cotes / biais (16 670 matchs ; `docs/ANALYSE-COTES.md`)
+- Marge 1X2 : 5,6 - 6,4 % (mediane 6,0 %, ecart-type 0,12 %) : constante. Les cotes ne bougent jamais.
+- Calibration : la probabilite normalisee est dans l'IC 95 % de la frequence observee a chaque cote de reference (1,20 a 10,00). Benjamini-Hochberg sur 14 tranches : 0 significative.
+  Seul ecart notable non corrige : favoris >= 80 % de proba gagnent 86,4 % vs 82,1 % attendu (z=2,5, n=507, meme signe sur 5/6 periodes) -> niveau B (anomalie), a surveiller.
+- Retrait de la marge : proportionnel = meilleur (puissance k=1,06 et Shin font legerement PIRE, z=-2,5).
+- Generateur : chaque equipe joue 1 fois par round (1 667/1 667 rounds), differences entre equipes apres cotes : chi2 p=0,67/0,91/0,55 (rien) ;
+  saisons : heterogeneite legere (chi2/ddl 1,41, p=0,043), 3 saisons a |z|>2,5 sur 41 (buts) ; CUSUM : pas de rupture significative apres correction (nuls p=0,04) ;
+  entropie des sequences k=3 z=-3,05 (blocs plus concentres que le hasard).
+- Verification : meme resultat 1N2 a 20 matchs d'ecart = 38,28 % observe vs 38,41 % attendu d'apres les cotes (z=-0,35) ; 49 % des paires a ce decalage
+  partagent une equipe -> effet de calendrier, pas un biais. Idem entropie k=3 probablement.
+- Backtesting (6 524 matchs recents, mise fixe 1) : toutes les strategies ont un ROI <= 0 ; meilleur : "toujours nul" -1,9 % (IC -6,0 a +2,8 %) ; value betting
+  ensemble -2,2 % (IC -27,8 a +27,1 %, 265 paris) ; value logistique -6,3 % ; favori >= 70 % -6,9 %. Aucun IC entierement positif.
+- Modeles (test final, log-loss 1N2) : aucun ne bat les cotes (logistique -0,0060, z=-3,9 ; boosting 3 -0,0001 ; foret -0,00004 ; reseau -0,0009 ; ensemble -0,0011).
+- BUG corrige dans study-ml : l'information mutuelle initiale comparait aux signes de surprise (confondu avec le resultat) -> "93 dependances" artefact ;
+  nouvelle version = information mutuelle conditionnelle au niveau des cotes (strates), permutations intra-strate.

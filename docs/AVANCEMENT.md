@@ -284,3 +284,14 @@ statut "saison complete" (a corriger avant d'utiliser ce statut).
 5. Corriger `expected_rounds` / statut de saison dans le collecteur.
 6. Regenerer les secrets exposes (voir Securite).
 
+
+## Etude complete multi-angles (2026-12-07)
+- `scripts/study-full.ts` + workflow manuel `.github/workflows/study.yml` : l'etude tourne dans
+  GitHub Actions (aucun gros volume ne sort du PC) et ecrit un petit rapport JSON dans la table
+  Neon `study_reports`.
+- Protocole : decouverte 60 % / validation 20 % / test final 20 % (chronologique), seuil
+  Bonferroni sur ~1000+ hypotheses, hypotheses "confirmees" = ROI>0 sur les 3 periodes et t global >= seuil.
+- Angles : calibration par bande de proba et de cote (tous marches), marge, equipes, duels, heures,
+  rounds, series V/N/D, classement, manche precedente, cotes exactes, double chance, echelle de
+  precision par seuil (objectif 70 %), repetition de resultats entre saisons, autocorrelation par manche.
+- Test local sans reseau : `STUDY_SYNTH=1 npx tsx scripts/study-full.ts` (donnees fictives).

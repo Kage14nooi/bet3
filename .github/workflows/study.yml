@@ -1,0 +1,27 @@
+name: Etude complete des donnees
+
+# A lancer a la main (bouton "Run workflow"). Lit l'archive Neon depuis GitHub (le gros volume
+# ne passe pas par le PC), teste des milliers d'hypotheses avec un protocole strict
+# (decouverte / validation / test final + correction Bonferroni) et enregistre un petit rapport
+# dans la table Neon study_reports.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  study:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Etude
+        run: npx tsx scripts/study-full.ts
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}

@@ -94,7 +94,9 @@ async function main() {
   if (!existing.length) {
     // ---------- GEL ----------
     const ctxs = D.map((m) => ctxOf(m)!); const entries = D.map((m) => { const mp = new Map<string, { o: number; h: boolean }>(); for (const s of sels(m)) if (s.o >= 4) mp.set(s.id, { o: s.o, h: s.hit }); return mp; });
-    const found = scan(D, ctxs, entries, false); const nulls = [0, 1, 2].map(() => scan(D, ctxs, entries, true).length);
+    const found = scan(D, ctxs, entries, false); const nullRuns = [0, 1, 2, 3, 4].map(() => scan(D, ctxs, entries, true)); const nulls = nullRuns.map((s) => s.length);
+    report.meilleurScore_t = { reel: found[0] ? Number(found[0].t.toFixed(2)) : null, hasardPur: nullRuns.map((s) => (s[0] ? Number(s[0].t.toFixed(2)) : null)),
+      lecture: "Si le meilleur score reel n'est pas nettement au-dessus du meilleur score du hasard pur, la meilleure piste n'est pas meilleure que ce que la chance produit toute seule." };
     const TOP = found.slice(0, 40); const cutoff = new Date(D[D.length - 1].t).toISOString();
     report.mode = "gel"; report.donnees = { matchs: D.length, dernierMatchGele: cutoff }; report.pistesTrouvees = found.length; report.pistesTrouvees_hasardPur = nulls;
     report.lecture = "Si le hasard pur trouve autant de pistes que les vraies donnees, ces pistes sont probablement du hasard : seul le suivi en direct (matchs apres le gel) tranchera.";

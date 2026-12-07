@@ -411,3 +411,27 @@ Nouvelle page `/paris` (onglet 🎯 « 3 paris ») : pour chaque match du procha
 
 Fichiers : `lib/safeBets.ts` (calcul + tables historiques), `lib/sportyApi.ts` (`fetchUpcomingBetMarkets`), `app/api/paris/route.ts`, `components/modules/ParisModule.tsx`, `app/paris/page.tsx`, `components/BottomNav.tsx`.
 Rappel affiché sur la page : ces paris perdent environ 5 % sur la durée (marge du bookmaker) ; gagner les 3 d'un même match arrive environ 1 fois sur 2.
+
+## Étude des combinaisons de signaux (`study-combo`, 7 décembre 2026)
+
+16 310 matchs, 50 signaux connus avant le match, 16 paris, combinaisons de 1 à 3 signaux : **114 624 stratégies testées** (≥ 150 cas en découverte). Protocole : découverte 60 % / validation 20 % / test final 20 %, plus 3 tirages « hasard pur » (résultats mélangés).
+
+| Étape | Réel | Hasard pur (3 tirages) |
+|---|---|---|
+| Passent la découverte (t ≥ 2,5) | 2 | 7 / 13 / 10 |
+| …et gagnent en validation | 0 | 1 / 3 / 3 |
+| …et gagnent au test final | 0 | 1 / 1 / 0 |
+
+**Résultat : aucune stratégie ne survit, et le réel n'a pas plus de gagnantes apparentes que le hasard.** Aucun signal combiné n'a de valeur.
+
+Les 3 paris sans filtre : Plus de 1,5 buts 83,4 % (rendement −4,8 %, IC −5,5 / −4,1) ; double chance 80,4 % (−5,2 %, cotes reconstruites) ; favori sans seuil 56,2 % (−4,9 %).
+
+Meilleures stratégies à ≥ 70 % de réussite dans les 3 périodes (18 336 en tout) : rendement de −0,1 % à +1,7 %, intervalles de confiance de ±4 points, donc indiscernables de zéro ; elles sont en plus choisies en regardant toutes les périodes (biais de sélection). Les « rendements » de +17 à +22 % de la liste des moins mauvaises reposent sur 400 à 600 cas à cote élevée, intervalles contenant 0, et ont échoué à la découverte : ce sont des coups de chance typiques d'un tri sur 115 000 stratégies.
+
+## Collecte élargie (7 décembre 2026)
+
+Le collecteur archive désormais aussi, pour chaque match : Double Chance, Mi-tps 1X2, Mi-tps DC, Pair/Impair, FTTS et les totaux par équipe (domicile/extérieur). Ces marchés n'étaient pas archivés : leurs cotes ne seront disponibles qu'à partir des nouvelles collectes. Après environ une semaine, relancer `study-combo` et `study-odds` pour les tester avec de vraies cotes (la double chance utilise aujourd'hui des cotes reconstruites).
+
+## Collecte élargie (7 décembre 2026)
+
+Le collecteur archive désormais aussi, pour chaque match : Double Chance, Mi-tps 1X2, Mi-tps DC, Pair/Impair, FTTS et les totaux par équipe (domicile/extérieur). Ces marchés n'étaient pas archivés : leurs cotes ne seront disponibles qu'à partir des nouvelles collectes. Après environ une semaine, relancer `study-combo` et `study-odds` pour les tester avec de vraies cotes (la double chance utilise aujourd'hui des cotes reconstruites).

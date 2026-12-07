@@ -19,6 +19,7 @@ on:
           - study-odds
           - study-ml
           - study-combo
+          - study-longshot
 
 permissions:
   contents: read

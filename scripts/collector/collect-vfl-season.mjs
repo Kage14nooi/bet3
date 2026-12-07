@@ -78,13 +78,21 @@ const ARCHIVED_MARKETS = new Set([
   "+/-",
   "G/NG",
   "Score exact",
+  // Ajoutes pour les etudes futures (non archives avant le 7/12/2026) : double chance, mi-temps, pair/impair, premier buteur.
+  "Double Chance",
+  "Mi-tps 1X2",
+  "Mi-tps DC",
+  "Pair/Impair",
+  "FTTS",
 ]);
+// Totaux par equipe ("Total equipe domicile", "Total équipe extérieur"...) : reconnus par le debut du nom.
+const isArchivedMarket = (name) => ARCHIVED_MARKETS.has(name) || /^total [eé]quipe/i.test(name);
 
 function getArchivedMarkets(match) {
   const out = {};
   for (const betType of match.eventBetTypes ?? []) {
     const name = betType.name?.trim();
-    if (!name || !ARCHIVED_MARKETS.has(name)) continue;
+    if (!name || !isArchivedMarket(name)) continue;
     for (const item of betType.eventBetTypeItems ?? []) {
       const odds = Number(item.odds);
       if (!item.shortName || !Number.isFinite(odds) || odds <= 0) continue;

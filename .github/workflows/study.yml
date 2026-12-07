@@ -21,6 +21,7 @@ on:
           - study-combo
           - study-longshot
           - study-ou510
+          - study-candidates
 
 permissions:
   contents: read

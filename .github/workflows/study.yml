@@ -18,6 +18,7 @@ on:
           - study-structure
           - study-odds
           - study-ml
+          - study-combo
 
 permissions:
   contents: read

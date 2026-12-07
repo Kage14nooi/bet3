@@ -14,6 +14,13 @@ const tabs = [
     active: "bg-accent-green/20 text-accent-green",
   },
   {
+    href: "/paris",
+    label: "3 paris",
+    short: "3 paris",
+    icon: "🎯",
+    active: "bg-accent-green/20 text-accent-green",
+  },
+  {
     href: "/resultats",
     label: "Résultats",
     short: "Résultats",

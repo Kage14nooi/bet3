@@ -393,3 +393,21 @@ statut "saison complete" (a corriger avant d'utiliser ce statut).
 - Modeles (test final, log-loss 1N2) : aucun ne bat les cotes (logistique -0,0060, z=-3,9 ; boosting 3 -0,0001 ; foret -0,00004 ; reseau -0,0009 ; ensemble -0,0011).
 - BUG corrige dans study-ml : l'information mutuelle initiale comparait aux signes de surprise (confondu avec le resultat) -> "93 dependances" artefact ;
   nouvelle version = information mutuelle conditionnelle au niveau des cotes (strates), permutations intra-strate.
+
+## Rapport scientifique final (2026-12-07)
+- `docs/RAPPORT-SCIENTIFIQUE.md` : synthese et classification A-E de toutes les decouvertes. Resultat : niveau E = aucune, C/D = aucune ;
+  B : favoris >= 80 % (86,4 % vs 82,1 %), inertie Over/BTTS, heterogeneite saisons. "Match serre -> nuls" et "Everton/Spurs" NON confirmes sur 16 000 matchs.
+- Information mutuelle corrigee (conditionnelle aux cotes) : 0 dependance retenue sur 168 tests.
+
+## Page « 3 paris par match » (7 décembre 2026)
+
+Nouvelle page `/paris` (onglet 🎯 « 3 paris ») : pour chaque match du prochain round, un bloc avec trois paris à forte probabilité, chacun accompagné de son taux de réussite historique mesuré sur ~16 000 matchs.
+
+| Pari | Réussite passée | Source des cotes |
+|---|---|---|
+| Plus de 1,5 buts | ≈ 83 % (jusqu'à 90 % si probabilité ≥ 90 %) | marché « +/- » ligne 1,5 de Bet261 |
+| Double chance la plus probable | ≈ 81 % (jusqu'à 93 %) | marché « Double Chance » de Bet261 |
+| Favori du 1X2 si ≥ 60 % | ≈ 70 % (jusqu'à 86 %) | marché « 1X2 » |
+
+Fichiers : `lib/safeBets.ts` (calcul + tables historiques), `lib/sportyApi.ts` (`fetchUpcomingBetMarkets`), `app/api/paris/route.ts`, `components/modules/ParisModule.tsx`, `app/paris/page.tsx`, `components/BottomNav.tsx`.
+Rappel affiché sur la page : ces paris perdent environ 5 % sur la durée (marge du bookmaker) ; gagner les 3 d'un même match arrive environ 1 fois sur 2.

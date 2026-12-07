@@ -1,0 +1,26 @@
+import { NextResponse } from "next/server";
+import { fetchUpcomingBetMarkets } from "@/lib/sportyApi";
+import { computeSafeBets } from "@/lib/safeBets";
+
+export const dynamic = "force-dynamic";
+
+/** Les trois paris (Plus de 1,5 buts, double chance, favori >= 60 %) de chaque match du prochain round. */
+export async function GET() {
+  try {
+    const list = await fetchUpcomingBetMarkets();
+    const matches = list.map((m) => ({
+      matchId: m.matchId,
+      seasonId: m.seasonId,
+      round: m.round,
+      scheduledAt: m.scheduledAt,
+      home: m.home,
+      away: m.away,
+      odds: m.odds,
+      bets: computeSafeBets({ odds: m.odds, doubleChance: m.doubleChance, over15: m.over15, under15: m.under15 }),
+    }));
+    return NextResponse.json({ generatedAt: new Date().toISOString(), matches });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Erreur de chargement des matchs.";
+    return NextResponse.json({ error: message }, { status: 502 });
+  }
+}

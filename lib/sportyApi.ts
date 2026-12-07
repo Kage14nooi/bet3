@@ -555,3 +555,57 @@ export async function fetchResultRounds(take = 4, parentEventCategoryId = "8035"
     }),
   }));
 }
+
+// ─── Matchs a venir avec les marches utiles a la page "3 paris" ──────────────
+export interface UpcomingBetMarkets {
+  matchId: number;
+  seasonId: string;
+  round: number;
+  scheduledAt: string;
+  home: string;
+  away: string;
+  odds: { home: number | null; draw: number | null; away: number | null };
+  doubleChance: Partial<Record<"1X" | "X2" | "12", number>>;
+  over15: number | null;
+  under15: number | null;
+}
+
+export async function fetchUpcomingBetMarkets(parentEventCategoryId = "8035"): Promise<UpcomingBetMarkets[]> {
+  const res = await fetch(`${SPORTY_BASE_URL}/${parentEventCategoryId}/matches`, { headers: SPORTY_HEADERS, cache: "no-store" });
+  if (!res.ok) throw new Error(`Impossible de charger les prochains matchs (HTTP ${res.status}).`);
+  const data = (await res.json()) as SportyMatchesResponse;
+  const usable = (i: { odds: number; active: boolean; bettingAllowed: boolean }) => i.active && i.bettingAllowed && Number.isFinite(i.odds) && i.odds > 1;
+  return (data.rounds ?? []).flatMap((round) =>
+    (round.matches ?? []).map((match) => {
+      const types = match.eventBetTypes ?? [];
+      const byName = (name: string) => types.filter((t) => t.name.trim().toUpperCase() === name.toUpperCase());
+      const pick = (name: string, short: string) => {
+        for (const t of byName(name)) {
+          const item = t.eventBetTypeItems.find((i) => i.shortName.trim().toUpperCase() === short.toUpperCase() && usable(i));
+          if (item) return item.odds;
+        }
+        return null;
+      };
+      // Plusieurs marches portent le nom "+/-" (une ligne chacun) : on cherche la ligne 1,5.
+      const over15 = pick("+/-", "> 1.5");
+      const under15 = pick("+/-", "< 1.5");
+      const dc: UpcomingBetMarkets["doubleChance"] = {};
+      for (const k of ["1X", "X2", "12"] as const) {
+        const o = pick("Double Chance", k);
+        if (o) dc[k] = o;
+      }
+      return {
+        matchId: match.id,
+        seasonId: String(round.eventCategoryId ?? parentEventCategoryId),
+        round: round.roundNumber,
+        scheduledAt: round.expectedStart,
+        home: match.homeTeam.name,
+        away: match.awayTeam.name,
+        odds: { home: pick("1X2", "1"), draw: pick("1X2", "X"), away: pick("1X2", "2") },
+        doubleChance: dc,
+        over15,
+        under15,
+      };
+    }),
+  );
+}

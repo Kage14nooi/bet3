@@ -20,6 +20,7 @@ on:
           - study-ml
           - study-combo
           - study-longshot
+          - study-ou510
 
 permissions:
   contents: read

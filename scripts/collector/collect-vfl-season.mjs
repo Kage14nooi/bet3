@@ -175,6 +175,9 @@ function toRecord(seasonId, round, match) {
     latestOddsAway: null,
     homeGoals: null,
     awayGoals: null,
+    halfTimeHome: null,
+    halfTimeAway: null,
+    goalEvents: null,
     markets: null,
   };
 }
@@ -232,6 +235,9 @@ async function upsertMatchRows(records) {
     latest_odds_away: record.latestOddsAway,
     home_goals: record.homeGoals,
     away_goals: record.awayGoals,
+    half_time_home: record.halfTimeHome ?? null,
+    half_time_away: record.halfTimeAway ?? null,
+    goal_events: record.goalEvents ?? null,
     markets: record.markets ?? null,
   }));
 
@@ -253,6 +259,9 @@ async function upsertMatchRows(records) {
       home_goals,
       away_goals,
       result_captured_at,
+      half_time_home,
+      half_time_away,
+      goal_events,
       markets
     )
     SELECT
@@ -272,6 +281,9 @@ async function upsertMatchRows(records) {
       home_goals,
       away_goals,
       CASE WHEN home_goals IS NOT NULL AND away_goals IS NOT NULL THEN NOW() END,
+      half_time_home,
+      half_time_away,
+      goal_events,
       markets
     FROM jsonb_to_recordset(${JSON.stringify(databaseRows)}::jsonb) AS input_rows(
       season_id TEXT,
@@ -288,6 +300,9 @@ async function upsertMatchRows(records) {
       latest_odds_away NUMERIC,
       home_goals SMALLINT,
       away_goals SMALLINT,
+      half_time_home SMALLINT,
+      half_time_away SMALLINT,
+      goal_events JSONB,
       markets JSONB
     )
     ON CONFLICT (season_id, round_number, home_team, away_team) DO UPDATE SET
@@ -305,6 +320,9 @@ async function upsertMatchRows(records) {
       END,
       home_goals = COALESCE(EXCLUDED.home_goals, vfl_matches.home_goals),
       away_goals = COALESCE(EXCLUDED.away_goals, vfl_matches.away_goals),
+      half_time_home = COALESCE(vfl_matches.half_time_home, EXCLUDED.half_time_home),
+      half_time_away = COALESCE(vfl_matches.half_time_away, EXCLUDED.half_time_away),
+      goal_events = COALESCE(vfl_matches.goal_events, EXCLUDED.goal_events),
       markets = COALESCE(vfl_matches.markets, EXCLUDED.markets),
       result_captured_at = CASE
         WHEN EXCLUDED.home_goals IS NOT NULL AND EXCLUDED.away_goals IS NOT NULL THEN NOW()
@@ -519,6 +537,17 @@ async function main() {
 
       record.homeGoals = score.homeGoals;
       record.awayGoals = score.awayGoals;
+      // Detail du match (nouveau) : score a la mi-temps et chronologie des buts (minute + equipe qui marque).
+      const ht = /^(\d+):(\d+)$/.exec(String(match.halfTimeScore ?? ""));
+      if (ht) {
+        record.halfTimeHome = Number(ht[1]);
+        record.halfTimeAway = Number(ht[2]);
+      }
+      if (Array.isArray(match.goals)) {
+        record.goalEvents = match.goals
+          .filter((g) => Number.isFinite(Number(g.minute)) && (g.team === "Home" || g.team === "Away"))
+          .map((g) => ({ m: Number(g.minute), t: g.team === "Home" ? "H" : "A" }));
+      }
       const recordKey = [seasonId, roundNumber, homeTeam, awayTeam].join("|");
       const previous = records.get(recordKey);
       records.set(recordKey, {

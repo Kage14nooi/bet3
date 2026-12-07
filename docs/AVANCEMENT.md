@@ -435,3 +435,27 @@ Le collecteur archive désormais aussi, pour chaque match : Double Chance, Mi-tp
 ## Collecte élargie (7 décembre 2026)
 
 Le collecteur archive désormais aussi, pour chaque match : Double Chance, Mi-tps 1X2, Mi-tps DC, Pair/Impair, FTTS et les totaux par équipe (domicile/extérieur). Ces marchés n'étaient pas archivés : leurs cotes ne seront disponibles qu'à partir des nouvelles collectes. Après environ une semaine, relancer `study-combo` et `study-odds` pour les tester avec de vraies cotes (la double chance utilise aujourd'hui des cotes reconstruites).
+
+## Étude des paris à grosse cote (`study-longshot`, 7 décembre 2026)
+
+16 310 matchs, tous les paris à cote ≥ 4 jusqu'au plafond de 100 : 1X2, totaux exacts, scores exacts, multi-buts, lignes Plus/Moins. 40 types de paris, 50 signaux, **287 800 stratégies** (combinaisons de 1 à 3 signaux). Première exécution inutilisable (expressions régulières abîmées : scores exacts et Plus/Moins absents), corrigée et relancée.
+
+**Calibration** : dans toutes les familles et toutes les tranches, la réussite observée est inférieure à celle que la cote suppose, et la perte grandit avec la cote.
+
+| Tranche de cote | Rendement moyen |
+|---|---|
+| 4 à 6 | −5 % (1X2) à −12 % (Plus/Moins, totaux) |
+| 6 à 10 | −7 % à −14 % |
+| 10 à 20 | −6 % à −11 % |
+| 20 à 50 | −11 % à −13 % (1X2 : −49 % sur 128 cas) |
+| 50 à 100 (scores rares) | **−52 %** (scores, 200 944 paris), −34 % (totaux) |
+
+Aucun des 40 types de paris n'est positif sans filtre ; le moins mauvais est le nul à −5,7 %. Aucune tranche n'est positive sur les trois périodes.
+
+**Combinaisons de signaux** : 13 stratégies passent la découverte (hasard pur : 22, 13, 12), 2 gagnent aussi en validation et au test final (hasard pur : 0, 1, 3), 0 après correction de Bonferroni. Résultat identique au hasard : aucun signal. Les « meilleures » (+60 à +90 % sur 400 à 500 cas, intervalles de confiance jusqu'à ±70 points) sont des coups de chance typiques d'un tri sur près de 300 000 stratégies.
+
+Conclusion : le plafond de 100 sur les scores rares est la surcote la plus nette du jeu (réussite 0,59 % contre 1,12 % annoncé), mais elle joue **contre** le parieur.
+
+## Collecte du détail des matchs (7 décembre 2026)
+
+L'API `results` de Bet261 fournit, pour chaque match terminé, `halfTimeScore` (score à la mi-temps) et `goals` (minute et équipe de chaque but). Le collecteur les archive désormais dans `vfl_matches` : colonnes `half_time_home`, `half_time_away`, `goal_events` (JSONB `[{m: minute, t: "H"|"A"}]`). Il relit jusqu'à 960 rounds de résultats à chaque passage : les matchs récents de l'archive se complètent donc d'eux-mêmes. Cela rend testables : mi-temps 1X2 / double chance, première équipe qui marque (FTTS), minute des buts. Les buteurs individuels ne sont pas fournis. Les cotes de ces marchés ne sont archivées que pour les nouveaux matchs (collecte élargie du même jour) : l'étude `study-newmarkets` sera écrite et lancée après environ une semaine, quand les noms exacts des sélections et assez de matchs seront disponibles.

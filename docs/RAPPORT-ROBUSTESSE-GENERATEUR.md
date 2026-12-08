@@ -1,6 +1,6 @@
 # Robustesse du générateur de référence
 
-Généré le 2026-12-08 par `scripts/study-generator-robustness.ts` (lecture seule ; aucune table, page ni étude existante modifiée). 21290 matchs avec cotes, 2129 journées, 64 saisons, 30 simulations par modèle.
+Généré le 2026-12-08 par `scripts/study-generator-robustness.ts` (lecture seule ; aucune table, page ni étude existante modifiée). 21290 matchs avec cotes, 2129 journées, 64 saisons, 1000 simulations par modèle.
 
 ## 1. Audit du modèle précédent (`study-hidden.ts`)
 
@@ -29,23 +29,23 @@ Chaque ligne : valeur p de l'écart cumulé entre les données réelles et ce qu
 
 | Critère | A | B | C | D1 | D2 |
 |---|---|---|---|---|---|
-| Fréquences de résultats (V/N/D) | 1.0000 | 1.0000 | 0.8387 | 0.8065 | ≤ 0.0323 |
-| Distribution des scores exacts | 1.0000 | ≤ 0.0323 | ≤ 0.0323 | ≤ 0.0323 | ≤ 0.0323 |
-| Buts marqués par équipe | ≤ 0.0323 | ≤ 0.0323 | ≤ 0.0323 | ≤ 0.0323 | 0.0645 |
-| Buts encaissés par équipe | ≤ 0.0323 | ≤ 0.0323 | ≤ 0.0323 | ≤ 0.0323 | 0.8065 |
-| Buts à domicile par équipe | ≤ 0.0323 | ≤ 0.0323 | ≤ 0.0323 | ≤ 0.0323 | 0.1935 |
-| Buts à l'extérieur par équipe | ≤ 0.0323 | ≤ 0.0323 | ≤ 0.0323 | ≤ 0.0323 | ≤ 0.0323 |
-| Distribution des buts domicile | 1.0000 | ≤ 0.0323 | ≤ 0.0323 | ≤ 0.0323 | ≤ 0.0323 |
-| Distribution des buts extérieur | 1.0000 | ≤ 0.0323 | ≤ 0.0323 | ≤ 0.0323 | ≤ 0.0323 |
-| Total de buts par saison | 0.0968 | ≤ 0.0323 | ≤ 0.0323 | ≤ 0.0323 | ≤ 0.0323 |
-| Total moyen selon résultat × favori | 1.0000 | ≤ 0.0323 | ≤ 0.0323 | ≤ 0.0323 | ≤ 0.0323 |
-| P(total ≥ 5) selon résultat × favori | 1.0000 | ≤ 0.0323 | ≤ 0.0323 | ≤ 0.0323 | 0.0968 |
+| Fréquences de résultats (V/N/D) | 0.9411 | 0.9491 | 0.9241 | 0.9421 | 0.0030 ✗ |
+| Distribution des scores exacts | 1.0000 | ≤ 0.0010 ✗ | ≤ 0.0010 ✗ | ≤ 0.0010 ✗ | ≤ 0.0010 ✗ |
+| Buts marqués par équipe | ≤ 0.0010 ✗ | ≤ 0.0010 ✗ | ≤ 0.0010 ✗ | ≤ 0.0010 ✗ | 0.0589 |
+| Buts encaissés par équipe | ≤ 0.0010 ✗ | ≤ 0.0010 ✗ | ≤ 0.0010 ✗ | ≤ 0.0010 ✗ | 0.9091 |
+| Buts à domicile par équipe | ≤ 0.0010 ✗ | ≤ 0.0010 ✗ | ≤ 0.0010 ✗ | ≤ 0.0010 ✗ | 0.1329 |
+| Buts à l'extérieur par équipe | ≤ 0.0010 ✗ | ≤ 0.0010 ✗ | ≤ 0.0010 ✗ | ≤ 0.0010 ✗ | 0.0260 |
+| Distribution des buts domicile | 1.0000 | ≤ 0.0010 ✗ | ≤ 0.0010 ✗ | ≤ 0.0010 ✗ | ≤ 0.0010 ✗ |
+| Distribution des buts extérieur | 1.0000 | ≤ 0.0010 ✗ | ≤ 0.0010 ✗ | ≤ 0.0010 ✗ | ≤ 0.0010 ✗ |
+| Total de buts par saison | 0.1938 | ≤ 0.0010 ✗ | ≤ 0.0010 ✗ | ≤ 0.0010 ✗ | 0.0959 |
+| Total moyen selon résultat × favori | 1.0000 | ≤ 0.0010 ✗ | ≤ 0.0010 ✗ | ≤ 0.0010 ✗ | ≤ 0.0010 ✗ |
+| P(total ≥ 5) selon résultat × favori | 1.0000 | ≤ 0.0010 ✗ | ≤ 0.0010 ✗ | ≤ 0.0010 ✗ | 0.0210 |
 
-- Modèle A : **calibré** sur les 11 critères.
-- Modèle B : **calibré** sur les 11 critères.
-- Modèle C : **calibré** sur les 11 critères.
-- Modèle D1 : **calibré** sur les 11 critères.
-- Modèle D2 : **calibré** sur les 11 critères.
+- Modèle A : **mal calibré** sur : Buts marqués par équipe, Buts encaissés par équipe, Buts à domicile par équipe, Buts à l'extérieur par équipe.
+- Modèle B : **mal calibré** sur : Distribution des scores exacts, Buts marqués par équipe, Buts encaissés par équipe, Buts à domicile par équipe, Buts à l'extérieur par équipe, Distribution des buts domicile, Distribution des buts extérieur, Total de buts par saison, Total moyen selon résultat × favori, P(total ≥ 5) selon résultat × favori.
+- Modèle C : **mal calibré** sur : Distribution des scores exacts, Buts marqués par équipe, Buts encaissés par équipe, Buts à domicile par équipe, Buts à l'extérieur par équipe, Distribution des buts domicile, Distribution des buts extérieur, Total de buts par saison, Total moyen selon résultat × favori, P(total ≥ 5) selon résultat × favori.
+- Modèle D1 : **mal calibré** sur : Distribution des scores exacts, Buts marqués par équipe, Buts encaissés par équipe, Buts à domicile par équipe, Buts à l'extérieur par équipe, Distribution des buts domicile, Distribution des buts extérieur, Total de buts par saison, Total moyen selon résultat × favori, P(total ≥ 5) selon résultat × favori.
+- Modèle D2 : **mal calibré** sur : Fréquences de résultats (V/N/D), Distribution des scores exacts, Distribution des buts domicile, Distribution des buts extérieur, Total moyen selon résultat × favori.
 
 Un modèle mal calibré ne sert pas à conclure : ses résultats sont affichés mais exclus du verdict.
 
@@ -55,22 +55,22 @@ Valeur p Monte-Carlo (rang corrigé) avec intervalle de Wilson à 95 % sur la pr
 
 | Test | A p [IC] (Holm) | B p [IC] (Holm) | C p [IC] (Holm) | D1 p [IC] (Holm) | D2 p [IC] (Holm) |
 |---|---|---|---|---|---|
-| Info. mutuelle résultat précédent → résultat | 1.0000 [0.886–1.000] (1.0000) | 0.5484 [0.361–0.698] (1.0000) | 0.7419 [0.556–0.858] (1.0000) | 0.9677 [0.833–0.994] (1.0000) | 0.4516 [0.274–0.608] (1.0000) |
-| Entropie conditionnelle, ordre 2 | 0.8387 [0.664–0.927] (1.0000) | 0.8065 [0.627–0.905] (1.0000) | 0.6774 [0.488–0.808] (1.0000) | 0.7419 [0.556–0.858] (1.0000) | 0.3226 [0.167–0.479] (1.0000) |
-| Entropie conditionnelle, ordre 3 | 0.2581 [0.118–0.409] (1.0000) | 0.1613 [0.053–0.297] (0.9032) | 0.2581 [0.118–0.409] (1.0000) | 0.1290 [0.035–0.256] (1.0000) | 0.8710 [0.703–0.947] (1.0000) |
-| Info. mutuelle total de buts précédent → résultat | 0.0645 [0.006–0.167] (0.9032) | 0.0968 [0.018–0.213] (0.7742) | ≤ 0.0323 [0.000–0.114] (0.4516) | 0.7097 [0.521–0.833] (1.0000) | 0.4839 [0.302–0.639] (1.0000) |
-| Dépendance (précédent dom × précédent ext) → résultat | 0.9677 [0.833–0.994] (1.0000) | 0.6452 [0.455–0.781] (1.0000) | 0.7419 [0.556–0.858] (1.0000) | 0.9355 [0.787–0.982] (1.0000) | 0.3548 [0.192–0.512] (1.0000) |
-| Info. mutuelle à distance 1-20 | 0.6774 [0.488–0.808] (1.0000) | 0.1290 [0.035–0.256] (0.9032) | 0.7742 [0.591–0.882] (1.0000) | 0.1613 [0.053–0.297] (1.0000) | 0.7742 [0.591–0.882] (1.0000) |
-| Séquences rares (motifs de 5) | 0.0645 [0.006–0.167] (0.9032) | ≤ 0.0323 [0.000–0.114] (0.4516) | 0.5806 [0.392–0.726] (1.0000) | 0.2581 [0.118–0.409] (1.0000) | ≤ 0.0323 [0.000–0.114] (0.4516) |
-| Longueur des séries | 0.2581 [0.118–0.409] (1.0000) | 0.3226 [0.167–0.479] (1.0000) | 0.0968 [0.018–0.213] (0.7742) | 0.4516 [0.274–0.608] (1.0000) | ≤ 0.0323 [0.000–0.114] (0.4516) |
-| Répétitions de score par équipe | 0.8710 [0.703–0.947] (1.0000) | ≤ 0.0323 [0.000–0.114] (0.4516) | ≤ 0.0323 [0.000–0.114] (0.4516) | ≤ 0.0323 [0.000–0.114] (0.4516) | 0.8387 [0.664–0.927] (1.0000) |
-| Répétitions de score par affiche | 0.4194 [0.246–0.577] (1.0000) | ≤ 0.0323 [0.000–0.114] (0.4516) | ≤ 0.0323 [0.000–0.114] (0.4516) | ≤ 0.0323 [0.000–0.114] (0.4516) | 0.6452 [0.455–0.781] (1.0000) |
-| Dépendances dans la journée | 0.3871 [0.219–0.545] (1.0000) | ≤ 0.0323 [0.000–0.114] (0.4516) | ≤ 0.0323 [0.000–0.114] (0.4516) | ≤ 0.0323 [0.000–0.114] (0.4516) | 0.4839 [0.302–0.639] (1.0000) |
-| Dépendances entre journées | 0.0645 [0.006–0.167] (0.9032) | ≤ 0.0323 [0.000–0.114] (0.4516) | ≤ 0.0323 [0.000–0.114] (0.4516) | ≤ 0.0323 [0.000–0.114] (0.4516) | 0.0968 [0.018–0.213] (1.0000) |
-| Changements entre saisons (écarts V/N/total) | 0.2258 [0.095–0.373] (1.0000) | ≤ 0.0323 [0.000–0.114] (0.4516) | ≤ 0.0323 [0.000–0.114] (0.4516) | ≤ 0.0323 [0.000–0.114] (0.4516) | 0.5161 [0.332–0.668] (1.0000) |
-| Changements entre saisons (scores) | 0.2258 [0.095–0.373] (1.0000) | 0.1290 [0.035–0.256] (0.9032) | 0.5484 [0.361–0.698] (1.0000) | 0.2581 [0.118–0.409] (1.0000) | 0.2903 [0.142–0.444] (1.0000) |
+| Info. mutuelle résultat précédent → résultat | 0.8202 [0.795–0.843] (1.0000) | 0.8631 [0.840–0.883] (1.0000) | 0.8501 [0.827–0.871] (1.0000) | 0.8571 [0.834–0.877] (1.0000) | 0.5465 [0.515–0.577] (1.0000) |
+| Entropie conditionnelle, ordre 2 | 0.6414 [0.611–0.670] (1.0000) | 0.6853 [0.656–0.713] (1.0000) | 0.6753 [0.645–0.703] (1.0000) | 0.6454 [0.615–0.674] (1.0000) | 0.5445 [0.513–0.575] (1.0000) |
+| Entropie conditionnelle, ordre 3 | 0.1948 [0.171–0.220] (1.0000) | 0.1908 [0.167–0.215] (1.0000) | 0.1808 [0.157–0.205] (1.0000) | 0.1828 [0.159–0.207] (1.0000) | 0.7922 [0.766–0.816] (1.0000) |
+| Info. mutuelle total de buts précédent → résultat | 0.0100 [0.005–0.017] (0.1399) | 0.0799 [0.064–0.097] (0.7193) | 0.0330 [0.023–0.045] (0.2967) | 0.6464 [0.616–0.675] (1.0000) | 0.5664 [0.535–0.596] (1.0000) |
+| Dépendance (précédent dom × précédent ext) → résultat | 0.8591 [0.836–0.879] (1.0000) | 0.8861 [0.865–0.904] (1.0000) | 0.8821 [0.861–0.901] (1.0000) | 0.9081 [0.888–0.924] (1.0000) | 0.3936 [0.363–0.424] (1.0000) |
+| Info. mutuelle à distance 1-20 | 0.5644 [0.533–0.594] (1.0000) | 0.4635 [0.432–0.494] (1.0000) | 0.5315 [0.500–0.562] (1.0000) | 0.5524 [0.521–0.583] (1.0000) | 0.6643 [0.634–0.693] (1.0000) |
+| Séquences rares (motifs de 5) | 0.8462 [0.822–0.867] (1.0000) | 0.7982 [0.772–0.822] (1.0000) | 0.8691 [0.847–0.889] (1.0000) | 0.7592 [0.732–0.784] (1.0000) | 0.0290 [0.019–0.040] (0.4056) |
+| Longueur des séries | 0.5674 [0.536–0.597] (1.0000) | 0.4476 [0.416–0.478] (1.0000) | 0.5514 [0.520–0.582] (1.0000) | 0.5325 [0.501–0.563] (1.0000) | 0.0659 [0.051–0.082] (0.8571) |
+| Répétitions de score par équipe | 0.9301 [0.912–0.944] (1.0000) | ≤ 0.0010 [0.000–0.004] (0.0140) | ≤ 0.0010 [0.000–0.004] (0.0140) | ≤ 0.0010 [0.000–0.004] (0.0140) | 0.9311 [0.914–0.945] (1.0000) |
+| Répétitions de score par affiche | 0.3816 [0.351–0.412] (1.0000) | ≤ 0.0010 [0.000–0.004] (0.0140) | 0.0020 [0.000–0.006] (0.0200) | 0.0360 [0.025–0.048] (0.3596) | 0.5954 [0.564–0.625] (1.0000) |
+| Dépendances dans la journée | 0.4855 [0.454–0.516] (1.0000) | ≤ 0.0010 [0.000–0.004] (0.0140) | ≤ 0.0010 [0.000–0.004] (0.0140) | ≤ 0.0010 [0.000–0.004] (0.0140) | 0.2997 [0.271–0.328] (1.0000) |
+| Dépendances entre journées | 0.3227 [0.294–0.352] (1.0000) | 0.0020 [0.000–0.006] (0.0200) | ≤ 0.0010 [0.000–0.004] (0.0140) | ≤ 0.0010 [0.000–0.004] (0.0140) | 0.1978 [0.174–0.223] (1.0000) |
+| Changements entre saisons (écarts V/N/total) | 0.2787 [0.251–0.307] (1.0000) | ≤ 0.0010 [0.000–0.004] (0.0140) | ≤ 0.0010 [0.000–0.004] (0.0140) | ≤ 0.0010 [0.000–0.004] (0.0140) | 0.5035 [0.472–0.534] (1.0000) |
+| Changements entre saisons (scores) | 0.3267 [0.298–0.356] (1.0000) | 0.2967 [0.269–0.325] (1.0000) | 0.4635 [0.432–0.494] (1.0000) | 0.2547 [0.228–0.282] (1.0000) | 0.2717 [0.244–0.299] (1.0000) |
 
-Valeurs observées de l'information mutuelle total précédent → résultat : 0.0003111 ; moyennes simulées : A 0.0001271, B 0.0001812, C 0.0001504, D1 0.0002601, D2 0.0002662.
+Valeurs observées de l'information mutuelle total précédent → résultat : 0.0003111 ; moyennes simulées : A 0.0001189, B 0.0001832, C 0.0001595, D1 0.0002651, D2 0.0002566.
 
 ## 5. Puissance des tests
 
@@ -78,9 +78,9 @@ On injecte artificiellement un vrai effet : la probabilité de victoire à domic
 
 | Modèle | δ = +2 points | δ = +4 points |
 |---|---|---|
-| A | 8 % | 10 % |
+| A | 7 % | 9 % |
 | B | 5 % | 5 % |
-| C | 22 % | 23 % |
+| C | 7 % | 6 % |
 
 Un test à faible puissance ne prouve pas l'absence d'effet : il prouve seulement que l'effet, s'il existe, est plus petit que ce qu'il détecte.
 
@@ -88,18 +88,18 @@ Un test à faible puissance ne prouve pas l'absence d'effet : il prouve seulemen
 
 | Bloc (matchs) | Modèle | Info. mutuelle total précédent (p) | Entropie ordre 2 (p) | Dépendances journée (p) | Scores par saison (p) |
 |---|---|---|---|---|---|
-| 1 (5160) | A | 0.7419 | 0.4839 | ≤ 0.0323 | 0.5806 |
-| 1 (5160) | B | 0.4194 | 0.4839 | ≤ 0.0323 | 0.6774 |
-| 1 (5160) | C | 0.4839 | 0.4839 | ≤ 0.0323 | 0.7419 |
-| 2 (5570) | A | 0.9355 | ≤ 0.0323 | 0.6452 | 0.1935 |
-| 2 (5570) | B | 0.5161 | ≤ 0.0323 | 0.0968 | 0.4839 |
-| 2 (5570) | C | 0.7742 | ≤ 0.0323 | 0.1290 | 0.2258 |
-| 3 (5310) | A | 0.4194 | 0.7419 | 0.8710 | 0.2258 |
-| 3 (5310) | B | 0.8387 | 0.7419 | 0.2258 | 0.1613 |
-| 3 (5310) | C | 0.6129 | 0.7419 | 0.0968 | 0.2903 |
-| 4 (5250) | A | 0.7419 | 0.5806 | 0.7419 | 0.2581 |
-| 4 (5250) | B | 0.9032 | 0.5806 | ≤ 0.0323 | 0.0968 |
-| 4 (5250) | C | 0.7097 | 0.5806 | ≤ 0.0323 | 0.1935 |
+| 1 (5160) | A | 0.5655 | 0.4669 | 0.0137 | 0.6841 |
+| 1 (5160) | B | 0.4320 | 0.4669 | 0.0037 | 0.5668 |
+| 1 (5160) | C | 0.5081 | 0.4669 | 0.0025 | 0.7803 |
+| 2 (5570) | A | 0.8552 | 0.0437 | 0.7241 | 0.1124 |
+| 2 (5570) | B | 0.8602 | 0.0437 | 0.0237 | 0.0811 |
+| 2 (5570) | C | 0.9513 | 0.0437 | 0.0262 | 0.1099 |
+| 3 (5310) | A | 0.2896 | 0.8689 | 0.8964 | 0.2709 |
+| 3 (5310) | B | 0.5119 | 0.8689 | 0.2285 | 0.2609 |
+| 3 (5310) | C | 0.4544 | 0.8689 | 0.1323 | 0.3109 |
+| 4 (5250) | A | 0.6155 | 0.6929 | 0.6042 | 0.1598 |
+| 4 (5250) | B | 0.8689 | 0.6929 | 0.0449 | 0.1373 |
+| 4 (5250) | C | 0.7803 | 0.6929 | 0.0325 | 0.1211 |
 
 ## 7. Information prédictive supplémentaire par rapport aux cotes
 
@@ -115,14 +115,18 @@ Les cotes sans marge sont multipliées par un facteur appris sur les 60 % ancien
 
 État retenu à la sélection : **prevTot**, gain de confirmation -0.00018 (z = -0.26). Avec le modèle B sans aucune structure, 12/40 jeux simulés font aussi bien ou mieux ; z moyen simulé -1.04.
 
-## 8. Réponses
+## 8. Réponses (version corrigée)
 
-1. **Le générateur précédent était-il assez réaliste ?** Oui sur les 11 critères testés.
-2. **Le signal d'information mutuelle persiste-t-il avec le modèle par équipe ?** Modèle A : p = 0.0645. Modèle B : p = 0.0968. Modèle C : p = ≤ 0.0323. Il ne persiste pas à 0,05 avec au moins un des modèles par équipe, ce qui est compatible avec un simple effet d'équipe.
-3. **Les résultats changent-ils selon le modèle ?** Oui pour : Info. mutuelle total de buts précédent → résultat, Séquences rares (motifs de 5), Longueur des séries, Répétitions de score par équipe, Répétitions de score par affiche, Dépendances dans la journée, Dépendances entre journées, Changements entre saisons (écarts V/N/total) (significatif à 0,05 pour certains modèles seulement).
-4. **Une anomalie résiste-t-elle à toutes les validations ?** Non. Aucun test ne passe Holm sur tous les modèles calibrés.
-5. **Information prédictive en plus des cotes ?** Non. Le meilleur état sélectionné donne un gain de confirmation dont l'intervalle contient 0 ou est négatif, comparable à ce que fait un jeu sans structure.
-6. **Stabilité entre saisons ?** Plus petite valeur p du test total précédent → résultat sur les 4 blocs avec le modèle B : 0.4194. Aucun bloc ne ressort individuellement après correction (4 blocs, seuil 0,0125).
+> **Correction.** La version générée automatiquement affichait des conclusions du type « non » ou « ne persiste pas » qui supposaient des modèles de référence valides. Or, dans la section 3, **aucun des cinq modèles n'est calibré** : A ne reproduit pas les buts par équipe, et B, C, D1 et D2 ratent en plus la distribution des scores exacts (D2 rate aussi les fréquences de résultats). Les résultats d'un modèle mal calibré **ne permettent ni de confirmer ni d'écarter une anomalie**. Les tableaux ci-dessus sont conservés tels quels, y compris les écarts entre modèles. Voir `RAPPORT-ROBUSTESSE-GENERATEUR-E.md` pour la suite avec le modèle E.
+
+1. **Le générateur précédent (A) était-il assez réaliste ?** Non : il ne reproduit pas les buts marqués, encaissés, à domicile et à l'extérieur par équipe.
+2. **Le signal d'information mutuelle persiste-t-il avec le modèle par équipe ?** On ne peut pas conclure. Les valeurs p sont 0,010 (A), 0,080 (B), 0,033 (C), 0,65 (D1) et 0,57 (D2), mais B et C sont mal calibrés. Aucune de ces valeurs ne passe la correction de Holm.
+3. **Les résultats changent-ils selon le modèle ?** Oui, fortement : les dépendances dans la journée, entre journées, entre saisons et les répétitions de score sont « significatives » avec B, C et D1 mais pas avec A et D2. Cela est compatible avec un artefact de modèles qui reproduisent mal les scores, mais ne le démontre pas.
+4. **Une anomalie résiste-t-elle à toutes les validations ?** Aucune anomalie ne peut être présentée comme confirmée : aucun modèle n'est utilisable pour conclure.
+5. **Information prédictive supplémentaire par rapport aux cotes ?** Aucune mise en évidence : le meilleur état sélectionné donne un gain de confirmation de −0,0002 par match, intervalle contenant 0. Cette réponse ne dépend pas du simulateur (les gains sont mesurés sur les vraies données).
+6. **Stabilité entre saisons ?** Aucun bloc ne ressort pour l'information mutuelle (p entre 0,29 et 0,95), avec la même réserve sur la calibration des modèles.
+
+Faute de modèle suffisamment calibré, **aucune conclusion statistique fiable ne peut être tirée de ce rapport sur l'existence ou l'absence d'anomalies.**
 
 ## 9. Trois catégories, sans les confondre
 

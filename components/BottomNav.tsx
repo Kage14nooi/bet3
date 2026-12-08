@@ -42,6 +42,13 @@ const tabs = [
     active: "bg-accent-violet/25 text-accent-violet",
   },
   {
+    href: "/modele-e",
+    label: "Modèle E",
+    short: "Modèle E",
+    icon: "🧪",
+    active: "bg-accent-violet/25 text-accent-violet",
+  },
+  {
     href: "/audit",
     label: "Audit",
     short: "Audit",

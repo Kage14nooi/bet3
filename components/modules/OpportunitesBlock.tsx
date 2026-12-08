@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { Card, CardTitle } from "@/components/ui/Card";
 import type { Opportunity } from "@/lib/opportunities";
+import type { PatternAlert } from "@/lib/patternAlerts";
 
 export interface OppMatch {
   matchId: number;
@@ -10,6 +11,7 @@ export interface OppMatch {
   home: string;
   away: string;
   opps?: Opportunity[];
+  alerts?: PatternAlert[];
 }
 
 const LEVEL = {
@@ -68,6 +70,19 @@ export function OpportunitesBlock({ matches }: { matches: OppMatch[] }) {
               </div>
             );
           })}
+        </div>
+      )}
+      {matches.some((m) => m.alerts?.length) && (
+        <div className="mt-4 space-y-2 border-t border-white/[0.07] pt-3">
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-white/55">🔎 Schémas détectés ce round (non prouvés)</p>
+          {matches.flatMap((m) => (m.alerts ?? []).map((a) => (
+            <div key={m.matchId + a.id} className="rounded-xl border border-accent-violet/30 bg-accent-violet/[0.06] p-3">
+              <p className="text-sm font-semibold text-white">{m.home} <span className="text-white/35">vs</span> {m.away}</p>
+              <p className="text-[12px] text-white/85">{a.title}</p>
+              <p className="mt-1 text-[11px] text-white/60">{a.detail}</p>
+              <p className="mt-1 text-[10px] leading-snug text-white/45">{a.verdict}</p>
+            </div>
+          )))}
         </div>
       )}
     </Card>

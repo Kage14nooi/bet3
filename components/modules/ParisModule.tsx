@@ -17,6 +17,7 @@ interface ParisMatch {
   odds: { home: number | null; draw: number | null; away: number | null };
   bets: MatchSafeBets;
   opps?: Opportunity[];
+  alerts?: import("@/lib/patternAlerts").PatternAlert[];
 }
 
 const TONE: Record<Tone, { box: string; badge: string; pill: string; label: string }> = {

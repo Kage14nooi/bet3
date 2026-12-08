@@ -474,3 +474,30 @@ Rapport complet : `docs/RAPPORT-OVER-UNDER-5-10.md`. 16 310 matchs, 6 événemen
 ## Bloc « Opportunités à gros gain » (7 décembre 2026)
 
 Nouveau bloc affiché sur la page « 3 paris » et en tête du tableau de bord : pour chaque match du prochain round, il applique les pistes repérées dans l'archive (London Reds gagne 4-0 à l'extérieur : seule piste retenue après correction ; Manchester Red 3-1 à domicile, London Blues 1-3, London Reds 3-1 à l'extérieur, Wolverhampton 0-0, et la piste de marché « 3-1 si extérieur ≥ 40 %, BTTS ≥ 55 %, round ≥ 30 »). Il affiche la cote réelle du score, combien de fois plus souvent que la cote le score est sorti dans l'archive, la marge d'erreur du rendement passé, et un avertissement pour les cotes ≥ 50 (tranche à −52 % en moyenne). Aucune piste n'est prouvée rentable. Fichiers : `lib/opportunities.ts`, `lib/sportyApi.ts` (cotes « Score exact » et BTTS), `app/api/paris/route.ts`, `components/modules/OpportunitesBlock.tsx`, `ParisModule.tsx`, `app/dashboard/page.tsx`. Prochaine étape : suivre ces pistes sur les matchs joués après le redémarrage du collecteur et retirer celles qui ne tiennent pas.
+
+## Étude des schémas (suites de résultats, miroirs, retour des gros totaux) — 8 décembre 2026
+
+Script : `scripts/study-patterns.ts` (lecture seule). 22 830 matchs, 9 382 tests (1X2, total ≥ 5, total ≥ 6), chacun comparé à ce que les cotes annoncent, validé sur deux moitiés du temps, correction Bonferroni (seuil |z| > 4,40).
+
+- **Schémas miroir / complémentaires** (équipe A « 1 0 x 0 » contre équipe B « 0 1 x 1 », sur 3 à 6 matchs), identiques, inversés, palindromes : aucun écart durable. Exemple : miroir sur 4 matchs → victoire domicile 145 fois sur 321 (143 attendues), nul 72 (70), défaite 104 (108).
+- **Changements de phase** (défaite puis nul, nul puis victoire, etc.), toutes équipes confondues : rien.
+- **Retour des gros totaux** : après un total ≥ 5 ou ≥ 6, selon l'écart de temps, l'adversaire déjà vu avec 5/6 buts, le nombre de totaux ≥ 5 sur les 5 derniers matchs : tous les écarts restent dans le bruit (|z| < 2,4). Les taux de total ≥ 5 (16,0 %) et ≥ 6 (3,9 %) ne dépendent pas de l'historique.
+- **Un seul survivant** : Everton à l'extérieur après « victoire puis défaite » perd moins que prévu (31 défaites sur 98, 52 attendues, z = −4,6). Choisi parmi 9 382 tests et déjà vu comme fausse piste pour Everton auparavant : à suivre en avant, pas à jouer.
+- 25 autres pistes cohérentes sur les deux moitiés avec |z| > 3 (ex. Manchester Blue à domicile après un total de 2 → total ≥ 6, Liverpool à l'extérieur après un total de 5 → total ≥ 6) : le hasard en produit ~25 par construction sur 9 382 tests. À surveiller seulement.
+- Vérification de la méthode : sur des données simulées sans aucun signal, le même script ne sort aucun survivant.
+
+## Vrai football (football-data.co.uk, 28 285 matchs, 2013-2025) — 7 décembre 2026
+
+Script : `scripts/study-realfoot.ts`, données dans `data/realfoot/` (à ne pas versionner). Marge des cotes de clôture 2,5 %, cotes calibrées, aucune stratégie simple ni modèle Elo ne bat le marché hors échantillon.
+
+## Étude des phases (régulier / irrégulier) — 8 décembre 2026
+
+Script : `scripts/study-phases.ts`. 21 060 matchs, écarts aux cotes sur des fenêtres de 1, 3, 10 et 38 rounds.
+- Surdispersion : variance des écarts ≈ 1 (hasard pur) pour le nul, le favori, le total ≥ 5 et ≥ 6. Seule trace : victoires à domicile et à l'extérieur varient un peu plus que le hasard sur 10 rounds (variance 1,21 et 1,26, ~2,5 sigmas, sous le seuil de 3), sans persistance d'une fenêtre à la suivante (autocorrélation +0,13 pour un bruit de ±0,14).
+- Position dans la saison et heure (402 tests) : un seul écart passe la correction (domicile à 2 h UTC, z = −3,9), sur ~1 faux positif attendu à |z|>3.
+- Schémas miroir en phase régulière ou irrégulière : aucun écart durable dans l'un ou l'autre cas (le plus fort : miroir sur 4 matchs en phase régulière → total ≥ 5, z = 2,1, un parmi ~70).
+- Conclusion : pas de phases exploitables ; le jeu se comporte comme un tirage calibré sur ses cotes.
+
+## Alertes de schémas dans le bloc « Opportunités »
+
+`lib/patternAlerts.ts` + `app/api/paris/route.ts` + `components/modules/OpportunitesBlock.tsx` : à chaque round, affiche les schémas détectés (Everton à l'extérieur après victoire-défaite, Manchester Blue à domicile après un total de 2, Liverpool à l'extérieur après un total de 5, schémas miroir sur 4 matchs et plus), toujours étiquetés « non prouvés ».

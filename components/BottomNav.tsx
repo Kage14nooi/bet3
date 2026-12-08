@@ -42,6 +42,13 @@ const tabs = [
     active: "bg-accent-violet/25 text-accent-violet",
   },
   {
+    href: "/audit",
+    label: "Audit",
+    short: "Audit",
+    icon: "🔬",
+    active: "bg-accent-blue/20 text-accent-blue",
+  },
+  {
     href: "/aide",
     label: "Aide",
     short: "Aide",
